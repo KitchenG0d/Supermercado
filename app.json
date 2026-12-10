@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "supermerca2",
+    "slug": "supermerca2",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.kitchengod.supermerca2",
+      "softwareKeyboardLayoutMode": "pan"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow supermerca2 to access your camera to scan barcodes and take photos of receipts."
+        }
+      ],
+      "expo-notifications",
+      "expo-status-bar"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "8ae59af7-83e3-476b-b5dd-065342e864a3"
+      }
+    }
+  }
+}

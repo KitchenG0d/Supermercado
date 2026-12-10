@@ -1,0 +1,109 @@
+====================================================================
+GUÍA DEFINITIVA DE NOTIFICACIONES LOCALES EN EXPO (REACT NATIVE)
+====================================================================
+Por qué fallan las notificaciones al compilar el APK y cómo solucionarlo.
+
+Esta guía resume los problemas técnicos de seguridad del sistema operativo
+Android (y consideraciones para iOS) que bloquean las notificaciones
+cuando pasas de probar en "Expo Go" a crear tu propio APK final.
+
+--------------------------------------------------------------------
+1. EL BLOQUEO DE PERMISOS EN APP.JSON
+--------------------------------------------------------------------
+EL PROBLEMA: 
+Si en tu archivo `app.json` declaras la propiedad "permissions": [...] 
+manualmente, Expo asume que quieres tomar control total y absoluto. 
+Al hacer esto, Expo elimina los permisos automáticos que inyectan 
+otras librerías. Para las alarmas de fecha exacta, Android 12 y 13+ 
+exigen el permiso "SCHEDULE_EXACT_ALARM" y "POST_NOTIFICATIONS". 
+Al estar bloqueados, Android simplemente aborta la alarma en silencio.
+
+LA SOLUCIÓN:
+Deja que Expo gestione los permisos automáticos. Elimina el bloque 
+"permissions" de app.json o asegúrate de incluir manualmente los 
+permisos de notificaciones y alarmas exactas.
+
+--------------------------------------------------------------------
+2. EL PLUGIN FALTANTE (EL MOTOR NATIVO)
+--------------------------------------------------------------------
+EL PROBLEMA:
+Las notificaciones requieren que se inyecte código nativo en Java/Kotlin
+dentro de tu aplicación cuando se compila (EAS Build). Si no declaras 
+el plugin de notificaciones, tu APK nacerá "sordo".
+
+LA SOLUCIÓN:
+En el archivo `app.json`, dentro de la sección "plugins", siempre 
+debes asegurarte de agregar:
+"plugins": [
+  "expo-notifications"
+]
+
+--------------------------------------------------------------------
+3. CANALES DE NOTIFICACIÓN HUÉRFANOS (ANDROID 8+)
+--------------------------------------------------------------------
+EL PROBLEMA:
+A partir de Android 8.0, es absolutamente obligatorio crear un 
+"Notification Channel" (Canal de Notificación). Si envías una alarma 
+sin haber creado un canal oficial, el celular la considera "Spam" 
+y la destruye antes de que la pantalla se encienda. (En iOS no 
+existen los canales, esto es exclusivo de Android).
+
+LA SOLUCIÓN:
+En tu archivo principal (ej. App.js), apenas arranca la app:
+
+if (Platform.OS === 'android') {
+  Notifications.setNotificationChannelAsync('default', {
+    name: 'default',
+    importance: Notifications.AndroidImportance.MAX,
+    vibrationPattern: [0, 250, 250, 250],
+    lightColor: '#FF231F7C',
+  });
+}
+
+--------------------------------------------------------------------
+4. EL OBJETO 'TRIGGER' ESTRICTO
+--------------------------------------------------------------------
+EL PROBLEMA:
+En las versiones recientes de Expo (SDK 50+), el formato para 
+programar cuándo debe sonar la alarma es extremadamente estricto. 
+Si solo le pasas una fecha, la librería lanzará un error nativo: 
+"TypeError: The trigger object you provided is invalid. It needs 
+to contain a type or channelId entry."
+
+LA SOLUCIÓN:
+Debes especificar el `type` de forma obligatoria usando las 
+constantes de Expo, y asignarle el `channelId` que creamos:
+
+import * as Notifications from 'expo-notifications';
+
+// Para una fecha exacta:
+trigger: { 
+  type: Notifications.SchedulableTriggerInputTypes.DATE,
+  date: triggerDate, // Objeto Date() de Javascript
+  channelId: 'default' 
+}
+
+// Para segundos:
+trigger: { 
+  type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+  seconds: 10,
+  channelId: 'default' 
+}
+
+--------------------------------------------------------------------
+NOTAS PARA EL FUTURO (IOS / APPLE)
+--------------------------------------------------------------------
+Si llevas este código a un iPhone en el futuro, ten en cuenta:
+1. iOS no usa "Canales de notificación" (`channelId` será ignorado 
+   sin dar errores, lo cual está bien).
+2. iOS no permite notificaciones con sonido en la app cerrada a 
+   menos que lo especifiques en el payload de la notificación.
+3. Para Notificaciones Push (remotas, desde la nube), Apple exige que 
+   tengas una cuenta de Desarrollador de Apple pagada ($99/año) para 
+   generar los certificados APNs, de lo contrario tu app jamás 
+   recibirá el token de notificaciones push. (Las notificaciones 
+   locales como las que hicimos no requieren esto).
+
+¡Guarda este archivo en un lugar seguro! Te ahorrará semanas de 
+frustración y pruebas ciegas en tus próximos proyectos móviles.
+====================================================================

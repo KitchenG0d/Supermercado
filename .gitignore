@@ -1,0 +1,35 @@
+node_modules/
+.expo/
+dist/
+web-build/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+
+# Variables de entorno y credenciales privadas
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/firebase_credenciales.json
+*credenciales*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+
+# Python cache y entornos virtuales
+backend/__pycache__/
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Sistema operativo y logs
+.DS_Store
+Thumbs.db
+*.log
