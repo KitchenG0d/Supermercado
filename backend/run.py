@@ -13,9 +13,9 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", "8000"))
     
     print(f"==================================================")
-    print(f" Iniciando Backend de Supermerca2 (Unimarc Apify)")
+    print(f" Iniciando Backend de Supermerca2 (Unimarc + Líder)")
     print(f" URL Local:    http://localhost:{port}")
     print(f" Documentación: http://localhost:{port}/docs")
     print(f"==================================================")
     
-    uvicorn.run("backend.main:app", host="0.0.0.0", port=port, reload=True)
+    uvicorn.run("main:app", app_dir=str(backend_dir), host="0.0.0.0", port=port, reload=True, reload_dirs=[str(backend_dir)])

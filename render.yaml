@@ -1,0 +1,22 @@
+# Despliegue del backend en Render (https://render.com) con "New > Blueprint".
+# Los valores secretos (sync: false) se ingresan en el panel de Render, NUNCA aquí.
+services:
+  - type: web
+    name: supermerca2-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: APIFY_TOKEN
+        sync: false
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false
+      - key: ALLOWED_EMAILS
+        sync: false
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "30"

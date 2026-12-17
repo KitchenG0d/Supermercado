@@ -125,9 +125,28 @@ export const preloadInventoryCache = () => {
   ensureListener('inventory_campo');
 };
 
+/**
+ * Cierra todos los listeners y borra el caché (usar al cerrar sesión),
+ * para que otro usuario no vea datos del anterior ni queden listeners sin permiso.
+ */
+export const resetInventoryCache = () => {
+  Object.values(cache.unsubscribers).forEach((unsub) => {
+    try {
+      unsub && unsub();
+    } catch (e) {
+      // ignorar
+    }
+  });
+  cache.unsubscribers = {};
+  cache.products = null;
+  cache.inventory_casa = null;
+  cache.inventory_campo = null;
+};
+
 export default {
   getCachedData,
   subscribeToCollection,
   preloadInventoryCache,
   preprocessItem,
+  resetInventoryCache,
 };

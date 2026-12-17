@@ -1,8 +1,13 @@
 import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { isRunningInExpoGo } from 'expo';
 
-// Detectar si la aplicación se está ejecutando dentro de Expo Go
-const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+// Detectar si la aplicación se está ejecutando dentro de Expo Go.
+// isRunningInExpoGo() es la detección oficial (SDK 58); las otras quedan de respaldo.
+export const isExpoGo =
+  isRunningInExpoGo() ||
+  Constants.appOwnership === 'expo' ||
+  Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
 let NativeNotifications = null;
 

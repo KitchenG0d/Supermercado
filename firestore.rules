@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// Reglas de seguridad de Firestore para Supermerca2.
+// Solo los miembros del hogar pueden leer y escribir. Cualquier otra persona,
+// aunque tenga la configuración de Firebase del APK, queda bloqueada.
+//
+// La lista de miembros NO está escrita aquí (este archivo se sube a GitHub):
+// vive en la colección "members" de Firestore. Para autorizar a alguien:
+//   Firebase Console > Firestore Database > colección "members" >
+//   Agregar documento con ID = su correo en minúsculas (ej. ana@ejemplo.com),
+//   con cualquier campo (ej. nombre: "Ana").
+// Para quitarle el acceso, borra su documento.
+//
+// Publica estas reglas en Firebase Console > Firestore Database > Reglas
+// (o con: firebase deploy --only firestore:rules).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isMember() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/members/$(request.auth.token.email.lower()));
+    }
+
+    // Lista de miembros: solo se administra desde la consola de Firebase.
+    // Cada miembro puede leer únicamente su propio documento.
+    match /members/{email} {
+      allow read: if request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() == email;
+      allow write: if false;
+    }
+
+    // Colecciones usadas por la app
+    match /products/{id}         { allow read, write: if isMember(); }
+    match /productos/{id}        { allow read, write: if isMember(); }
+    match /inventory_casa/{id}   { allow read, write: if isMember(); }
+    match /inventory_campo/{id}  { allow read, write: if isMember(); }
+    match /wishlist/{id}         { allow read, write: if isMember(); }
+    match /shopping_history/{id} { allow read, write: if isMember(); }
+    match /active_shopping/{id}  { allow read, write: if isMember(); }
+
+    // Todo lo demás queda cerrado por defecto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

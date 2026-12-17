@@ -1,20 +1,22 @@
-import React, { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Dimensions,
-  ScrollView,
-  Platform
-} from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import { signOut } from 'firebase/auth';
+import { auth } from '../config/firebaseConfig';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { preloadInventoryCache, getCachedData, subscribeToCollection } from '../utils/inventoryCache';
-import { COLORS } from '../theme/theme';
+import { COLORS, RADIUS, SHADOWS, TYPE } from '../theme/theme';
 
-const { width } = Dimensions.get('window');
+const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Buenos días';
+  if (h < 20) return 'Buenas tardes';
+  return 'Buenas noches';
+}
 
 export default function HomeScreen({ navigation }) {
   const insets = useSafeAreaInsets();
@@ -23,487 +25,322 @@ export default function HomeScreen({ navigation }) {
 
   useEffect(() => {
     preloadInventoryCache();
-
-    // Suscribirse a las despensas para actualizar contadores en tiempo real
-    const unsubCasa = subscribeToCollection('inventory_casa', (data) => {
-      setCasaItems(data);
-    });
-    const unsubCampo = subscribeToCollection('inventory_campo', (data) => {
-      setCampoItems(data);
-    });
-
+    const unsubCasa = subscribeToCollection('inventory_casa', setCasaItems);
+    const unsubCampo = subscribeToCollection('inventory_campo', setCampoItems);
     return () => {
       unsubCasa();
       unsubCampo();
     };
   }, []);
 
-  // Calcular alertas de vencimiento próximas (< 30 días o vencidas)
-  const expiringCount = React.useMemo(() => {
+  // Vencidos o por vencer en menos de 30 días, separados por ubicación
+  const expiring = useMemo(() => {
     const now = Date.now();
-    let count = 0;
-    const all = [...casaItems, ...campoItems];
-    for (const item of all) {
-      if (item._expTime && item._expTime !== Infinity) {
-        const diffDays = Math.round((item._expTime - now) / 86400000);
-        if (diffDays <= 30) {
-          count++;
-        }
-      }
-    }
-    return count;
+    const count = (items) =>
+      items.filter((it) => it._expTime && it._expTime !== Infinity && Math.round((it._expTime - now) / 86400000) <= 30).length;
+    const casa = count(casaItems);
+    const campo = count(campoItems);
+    return { casa, campo, total: casa + campo };
   }, [casaItems, campoItems]);
 
-  const NavCard = ({ title, icon, color, subtitle, badgeText, route, params }) => (
-    <TouchableOpacity
-      style={[styles.card, { borderLeftColor: color }]}
-      activeOpacity={0.82}
-      onPress={() => navigation.navigate(route, params)}
-    >
-      <View style={[styles.iconContainer, { backgroundColor: color + '1a', borderColor: color + '33' }]}>
-        <Ionicons name={icon} size={28} color={color} />
-      </View>
-      <View style={styles.cardInfo}>
-        <View style={styles.cardTitleRow}>
-          <Text style={styles.cardTitle}>{title}</Text>
-          {badgeText ? (
-            <View style={[styles.cardBadge, { backgroundColor: color + '15', borderColor: color + '40' }]}>
-              <Text style={[styles.cardBadgeText, { color: color }]}>{badgeText}</Text>
-            </View>
-          ) : null}
-        </View>
-        <Text style={styles.cardSubtitle}>{subtitle}</Text>
-      </View>
-      <View style={[styles.chevronBox, { backgroundColor: 'rgba(255,255,255,0.03)' }]}>
-        <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
-      </View>
-    </TouchableOpacity>
-  );
+  const today = new Date();
+  const dateLabel = `${DAYS[today.getDay()]} ${today.getDate()} de ${MONTHS[today.getMonth()]}`;
+  const email = auth.currentUser?.email || '';
+  const initial = (email[0] || 'S').toUpperCase();
+
+  const handleLogout = () => {
+    Alert.alert('Cerrar sesión', `¿Quieres cerrar la sesión de ${email || 'este usuario'}?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Cerrar sesión', style: 'destructive', onPress: () => signOut(auth) },
+    ]);
+  };
+
+  const go = (route, params) => () => navigation.navigate(route, params);
+  const goCasa = go('LocationInventory', { location: 'casa', title: 'Inventario Casa' });
+  const goCampo = go('LocationInventory', { location: 'campo', title: 'Inventario Campo' });
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: 30 + insets.bottom }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: 32 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* 1. Header de Marca y Saludo */}
-        <View style={styles.topBar}>
-          <View style={styles.brandRow}>
-            <View style={styles.logoBadge}>
-              <Ionicons name="cart" size={18} color="#00e5ff" />
-            </View>
-            <View>
-              <Text style={styles.brandTitle}>SUPERMERCA2</Text>
-              <Text style={styles.brandSubtitle}>Control Inteligente de Despensa</Text>
-            </View>
+        {/* Encabezado */}
+        <View style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.date}>{dateLabel}</Text>
+            <Text style={styles.hello}>{greeting()}</Text>
           </View>
-          <TouchableOpacity
-            style={styles.scanQuickBtn}
-            activeOpacity={0.8}
-            onPress={() => navigation.navigate('PriceComparator')}
-          >
-            <Ionicons name="scan-outline" size={20} color="#00e5ff" />
+          <TouchableOpacity style={styles.avatar} onPress={handleLogout} activeOpacity={0.8} accessibilityLabel="Cerrar sesión">
+            <Text style={styles.avatarText}>{initial}</Text>
           </TouchableOpacity>
         </View>
 
-        {/* 2. Banner de Comparador en Góndola */}
-        <TouchableOpacity
-          style={styles.heroBanner}
-          activeOpacity={0.88}
-          onPress={() => navigation.navigate('PriceComparator')}
-        >
-          <View style={styles.heroBannerGlow} />
-          <View style={styles.heroLeft}>
-            <View style={styles.heroLiveBadge}>
-              <View style={styles.liveDot} />
-              <Text style={styles.liveBadgeText}>PRECIOS EN VIVO</Text>
-            </View>
-            <Text style={styles.heroTitle}>Comparador de Góndola</Text>
-            <Text style={styles.heroDesc}>
-              Escanea el código de barras y compara precios reales en Unimarc, Líder y Tottus.
-            </Text>
+        {/* Acción principal: comparar precios */}
+        <View style={styles.hero}>
+          <View style={styles.heroDecor} />
+          <View style={styles.heroDecor2} />
+          <View style={styles.heroPill}>
+            <Ionicons name="pricetags" size={12} color={COLORS.primary} />
+            <Text style={styles.heroPillText}>Unimarc · Líder</Text>
           </View>
-          <View style={styles.heroRightIcon}>
-            <Ionicons name="barcode" size={42} color="#00e5ff" />
-          </View>
-        </TouchableOpacity>
-
-        {/* 3. Métricas Rápidas del Sistema */}
-        <View style={styles.metricsContainer}>
-          <View style={styles.metricItem}>
-            <View style={styles.metricHeader}>
-              <Ionicons name="home" size={16} color="#10b981" />
-              <Text style={styles.metricTitle}>Despensa Casa</Text>
-            </View>
-            <Text style={styles.metricValue}>{casaItems.length}</Text>
-            <Text style={styles.metricNote}>productos</Text>
-          </View>
-
-          <View style={styles.metricDivider} />
-
-          <View style={styles.metricItem}>
-            <View style={styles.metricHeader}>
-              <Ionicons name="leaf" size={16} color="#f59e0b" />
-              <Text style={styles.metricTitle}>Bodega Campo</Text>
-            </View>
-            <Text style={styles.metricValue}>{campoItems.length}</Text>
-            <Text style={styles.metricNote}>productos</Text>
-          </View>
-
-          <View style={styles.metricDivider} />
-
-          <View style={styles.metricItem}>
-            <View style={styles.metricHeader}>
-              <Ionicons
-                name={expiringCount > 0 ? "alert-circle" : "checkmark-circle"}
-                size={16}
-                color={expiringCount > 0 ? "#f43f5e" : "#10b981"}
-              />
-              <Text style={styles.metricTitle}>Por Vencer</Text>
-            </View>
-            <Text style={[styles.metricValue, expiringCount > 0 && { color: '#f43f5e' }]}>
-              {expiringCount}
-            </Text>
-            <Text style={styles.metricNote}>{expiringCount > 0 ? 'atención' : 'al día'}</Text>
+          <Text style={styles.heroTitle}>¿Dónde está{'\n'}más barato?</Text>
+          <Text style={styles.heroText}>Escanea el código o escribe el producto y compara al instante, también por litro o kilo.</Text>
+          <View style={styles.heroActions}>
+            <TouchableOpacity style={styles.heroPrimary} onPress={go('PriceComparator')} activeOpacity={0.85}>
+              <Ionicons name="scan" size={18} color={COLORS.primary} />
+              <Text style={styles.heroPrimaryText}>Escanear producto</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.heroSecondary} onPress={go('PriceComparator', { focusSearch: true })} activeOpacity={0.85}>
+              <Ionicons name="search" size={18} color={COLORS.onPrimary} />
+            </TouchableOpacity>
           </View>
         </View>
 
-        {/* 4. Alerta de Vencimientos si hay artículos críticos */}
-        {expiringCount > 0 && (
-          <TouchableOpacity
-            style={styles.alertNotice}
-            activeOpacity={0.8}
-            onPress={() => navigation.navigate('LocationInventory', { location: 'casa', title: 'Inventario Casa' })}
-          >
-            <Ionicons name="warning-outline" size={20} color="#fbbf24" style={{ marginRight: 10 }} />
-            <Text style={styles.alertNoticeText}>
-              Tienes <Text style={{ fontWeight: '800', color: '#fbbf24' }}>{expiringCount} productos</Text> vencidos o por vencer en menos de 30 días.
-            </Text>
-            <Ionicons name="chevron-forward" size={16} color="#fbbf24" />
+        {/* Resumen */}
+        <View style={styles.statsRow}>
+          <StatTile icon="home" label="Casa" value={casaItems.length} tint={COLORS.casa} soft={COLORS.casaSoft} onPress={goCasa} />
+          <StatTile icon="leaf" label="Campo" value={campoItems.length} tint={COLORS.campo} soft={COLORS.campoSoft} onPress={goCampo} />
+          <StatTile
+            icon={expiring.total > 0 ? 'alarm' : 'checkmark-done'}
+            label="Por vencer"
+            value={expiring.total}
+            tint={expiring.total > 0 ? COLORS.danger : COLORS.success}
+            soft={expiring.total > 0 ? COLORS.dangerSoft : COLORS.successSoft}
+            onPress={expiring.campo > expiring.casa ? goCampo : goCasa}
+          />
+        </View>
+
+        {expiring.total > 0 && (
+          <TouchableOpacity style={styles.alert} onPress={expiring.campo > expiring.casa ? goCampo : goCasa} activeOpacity={0.85}>
+            <View style={styles.alertIcon}>
+              <Ionicons name="warning" size={18} color={COLORS.danger} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.alertTitle}>
+                {expiring.total} {expiring.total === 1 ? 'producto vence' : 'productos vencen'} pronto
+              </Text>
+              <Text style={styles.alertText}>
+                {[expiring.casa ? `${expiring.casa} en Casa` : null, expiring.campo ? `${expiring.campo} en Campo` : null]
+                  .filter(Boolean)
+                  .join(' · ')}{' '}
+                · menos de 30 días
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.danger} />
           </TouchableOpacity>
         )}
 
-        {/* 5. Título de Secciones */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Módulos de Gestión</Text>
-          <Text style={styles.sectionSubtitle}>Selecciona un área para comenzar</Text>
+        {/* Accesos */}
+        <Text style={styles.sectionLabel}>Tu despensa</Text>
+        <View style={styles.grid}>
+          <Tile icon="home-outline" title="Casa" subtitle="Despensa y refrigerador" tint={COLORS.casa} soft={COLORS.casaSoft} onPress={goCasa} />
+          <Tile icon="leaf-outline" title="Campo" subtitle="Bodega e insumos" tint={COLORS.campo} soft={COLORS.campoSoft} onPress={goCampo} />
         </View>
 
-        {/* 6. Tarjetas Principales de Navegación */}
-        <View style={styles.cardsContainer}>
-          <NavCard
-            title="Súper y Compras"
-            subtitle="Inventario global, carrito y lista activa"
-            icon="cart-outline"
-            color="#00e5ff"
-            badgeText="En vivo"
-            route="ShoppingTabs"
-          />
-
-          <NavCard
-            title="Inventario Casa"
-            subtitle="Despensa doméstica, refrigerador y alertas"
-            icon="home-outline"
-            color="#10b981"
-            badgeText={`${casaItems.length} ítems`}
-            route="LocationInventory"
-            params={{ location: 'casa', title: 'Inventario Casa' }}
-          />
-
-          <NavCard
-            title="Inventario Campo"
-            subtitle="Insumos, herramientas y almacenamiento"
-            icon="leaf-outline"
-            color="#f59e0b"
-            badgeText={`${campoItems.length} ítems`}
-            route="LocationInventory"
-            params={{ location: 'campo', title: 'Inventario Campo' }}
-          />
-
-          <NavCard
-            title="Comparador de Precios"
-            subtitle="Escanea y verifica precios de góndola"
-            icon="barcode-outline"
-            color="#38bdf8"
-            badgeText="Unimarc · Líder · Tottus"
-            route="PriceComparator"
-          />
+        <Text style={styles.sectionLabel}>Compras</Text>
+        <View style={styles.list}>
+          <Row icon="cart-outline" title="Ir al súper" subtitle="Carrito, escaneo y total en vivo" onPress={go('ShoppingTabs', { screen: 'Comprando' })} />
+          <Row icon="list-outline" title="Por comprar" subtitle="Tu lista pendiente" onPress={go('ShoppingTabs', { screen: 'Por Comprar' })} />
+          <Row icon="cube-outline" title="Catálogo" subtitle="Productos guardados y precios" onPress={go('ShoppingTabs', { screen: 'Inventario' })} />
+          <Row icon="receipt-outline" title="Historial" subtitle="Compras anteriores y boletas" onPress={go('ShoppingTabs', { screen: 'Historial' })} last />
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+function StatTile({ icon, label, value, tint, soft, onPress }) {
+  return (
+    <TouchableOpacity style={styles.stat} onPress={onPress} activeOpacity={0.85}>
+      <View style={[styles.statIcon, { backgroundColor: soft }]}>
+        <Ionicons name={icon} size={16} color={tint} />
+      </View>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function Tile({ icon, title, subtitle, tint, soft, onPress }) {
+  return (
+    <TouchableOpacity style={styles.tile} onPress={onPress} activeOpacity={0.85}>
+      <View style={[styles.tileIcon, { backgroundColor: soft }]}>
+        <Ionicons name={icon} size={24} color={tint} />
+      </View>
+      <Text style={styles.tileTitle}>{title}</Text>
+      <Text style={styles.tileSubtitle}>{subtitle}</Text>
+      <View style={[styles.tileArrow, { backgroundColor: soft }]}>
+        <Ionicons name="arrow-forward" size={14} color={tint} />
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+function Row({ icon, title, subtitle, onPress, last }) {
+  return (
+    <TouchableOpacity style={[styles.row, !last && styles.rowDivider]} onPress={onPress} activeOpacity={0.7}>
+      <View style={styles.rowIcon}>
+        <Ionicons name={icon} size={20} color={COLORS.primary} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        <Text style={styles.rowSubtitle}>{subtitle}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+    </TouchableOpacity>
+  );
+}
+
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#070b15',
+  safeArea: { flex: 1, backgroundColor: COLORS.bg },
+  scroll: { paddingHorizontal: 20, paddingTop: 12 },
+
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
+  date: { ...TYPE.overline, marginBottom: 2 },
+  hello: { ...TYPE.display },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.primarySoft,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: COLORS.surface,
+    ...SHADOWS.card,
   },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
+  avatarText: { fontSize: 17, fontWeight: '800', color: COLORS.primary },
+
+  hero: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.xxl,
+    padding: 22,
+    marginBottom: 14,
+    overflow: 'hidden',
+    ...SHADOWS.raised,
+  },
+  heroDecor: {
+    position: 'absolute',
+    right: -40,
+    top: -50,
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  heroDecor2: {
+    position: 'absolute',
+    right: 30,
+    bottom: -70,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  heroPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+    marginBottom: 14,
+  },
+  heroPillText: { fontSize: 11, fontWeight: '800', color: COLORS.primary },
+  heroTitle: { fontSize: 28, lineHeight: 32, fontWeight: '800', letterSpacing: -0.6, color: COLORS.onPrimary },
+  heroText: { fontSize: 14, lineHeight: 20, color: 'rgba(255,255,255,0.85)', marginTop: 8, marginBottom: 18 },
+  heroActions: { flexDirection: 'row', gap: 10 },
+  heroPrimary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    paddingVertical: 14,
+  },
+  heroPrimaryText: { fontSize: 15, fontWeight: '800', color: COLORS.primary },
+  heroSecondary: {
+    width: 52,
+    borderRadius: RADIUS.lg,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 
-  // Top Bar & Branding
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
+  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  stat: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    padding: 14,
+    ...SHADOWS.card,
   },
-  brandRow: {
+  statIcon: { width: 30, height: 30, borderRadius: 10, justifyContent: 'center', alignItems: 'center', marginBottom: 10 },
+  statValue: { fontSize: 24, fontWeight: '800', color: COLORS.text, letterSpacing: -0.5 },
+  statLabel: { fontSize: 12, fontWeight: '600', color: COLORS.textSecondary, marginTop: 1 },
+
+  alert: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.dangerSoft,
+    borderRadius: RADIUS.lg,
+    padding: 14,
+    marginBottom: 8,
   },
-  logoBadge: {
+  alertIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  alertTitle: { fontSize: 14, fontWeight: '800', color: COLORS.dangerDark },
+  alertText: { fontSize: 12.5, color: COLORS.dangerDark, opacity: 0.8, marginTop: 1 },
+
+  sectionLabel: { ...TYPE.overline, marginTop: 18, marginBottom: 10, marginLeft: 2 },
+
+  grid: { flexDirection: 'row', gap: 10 },
+  tile: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    padding: 16,
+    minHeight: 150,
+    ...SHADOWS.card,
+  },
+  tileIcon: { width: 46, height: 46, borderRadius: 14, justifyContent: 'center', alignItems: 'center', marginBottom: 14 },
+  tileTitle: { ...TYPE.heading },
+  tileSubtitle: { fontSize: 12.5, color: COLORS.textSecondary, marginTop: 2, lineHeight: 17 },
+  tileArrow: {
+    position: 'absolute',
+    right: 14,
+    top: 14,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  list: { backgroundColor: COLORS.surface, borderRadius: RADIUS.xl, paddingHorizontal: 14, ...SHADOWS.card },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+  rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.borderStrong },
+  rowIcon: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.3)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  brandTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: '#f8fafc',
-    letterSpacing: 0.8,
-  },
-  brandSubtitle: {
-    fontSize: 12,
-    color: '#94a3b8',
-    fontWeight: '500',
-  },
-  scanQuickBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: '#0f172a',
-    borderWidth: 1,
-    borderColor: '#1e293b',
+    backgroundColor: COLORS.primarySoft,
     justifyContent: 'center',
     alignItems: 'center',
   },
-
-  // Hero Banner
-  heroBanner: {
-    position: 'relative',
-    backgroundColor: '#0f172a',
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    overflow: 'hidden',
-    shadowColor: '#00e5ff',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  heroBannerGlow: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: 'rgba(0, 229, 255, 0.05)',
-  },
-  heroLeft: {
-    flex: 1,
-    paddingRight: 10,
-  },
-  heroLiveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginBottom: 8,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#00e5ff',
-    marginRight: 6,
-  },
-  liveBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#00e5ff',
-    letterSpacing: 0.5,
-  },
-  heroTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#ffffff',
-    marginBottom: 4,
-  },
-  heroDesc: {
-    fontSize: 12.5,
-    color: '#94a3b8',
-    lineHeight: 17,
-  },
-  heroRightIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 16,
-    backgroundColor: 'rgba(0, 229, 255, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  // Métricas
-  metricsContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#0f172a',
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    borderColor: '#1e293b',
-    marginBottom: 16,
-    alignItems: 'center',
-  },
-  metricItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  metricHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 4,
-  },
-  metricTitle: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#94a3b8',
-  },
-  metricValue: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#ffffff',
-  },
-  metricNote: {
-    fontSize: 10,
-    color: '#64748b',
-    marginTop: 1,
-  },
-  metricDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: '#1e293b',
-  },
-
-  // Alerta de Vencimientos
-  alertNotice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 18,
-  },
-  alertNoticeText: {
-    flex: 1,
-    fontSize: 12.5,
-    color: '#cbd5e1',
-    lineHeight: 18,
-  },
-
-  // Header de Sección
-  sectionHeader: {
-    marginBottom: 14,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#f8fafc',
-  },
-  sectionSubtitle: {
-    fontSize: 13,
-    color: '#64748b',
-    marginTop: 2,
-  },
-
-  // Tarjetas de Navegación
-  cardsContainer: {
-    gap: 12,
-  },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#0f172a',
-    padding: 16,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#1e293b',
-    borderLeftWidth: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  iconContainer: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 14,
-  },
-  cardInfo: {
-    flex: 1,
-  },
-  cardTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 3,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
-  cardBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  cardBadgeText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-  },
-  cardSubtitle: {
-    fontSize: 12.5,
-    color: '#94a3b8',
-    lineHeight: 16,
-  },
-  chevronBox: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 8,
-  },
+  rowTitle: { fontSize: 15, fontWeight: '700', color: COLORS.text },
+  rowSubtitle: { fontSize: 12.5, color: COLORS.textSecondary, marginTop: 1 },
 });

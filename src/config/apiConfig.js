@@ -1,5 +1,4 @@
-// Configuración del Backend Python (Unimarc Scraper & Cache)
-// Tu IP local detectada es: 192.168.1.107
-// Si cambias de red WiFi o usas ngrok, actualiza esta URL aquí.
-
-export const BACKEND_URL = 'http://192.168.1.107:8000';
+// URL del backend (proxy seguro de Apify). Se lee desde .env:
+//   - En Render:   EXPO_PUBLIC_BACKEND_URL=https://supermerca2-backend.onrender.com
+//   - En tu PC:    EXPO_PUBLIC_BACKEND_URL=http://<IP-de-tu-PC>:8000
+export const BACKEND_URL = (process.env.EXPO_PUBLIC_BACKEND_URL || '').replace(/\/+$/, '');

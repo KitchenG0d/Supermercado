@@ -1,13 +1,15 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { View, LogBox, Platform, Alert } from 'react-native';
-import { Notifications } from './src/utils/notifications';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { View, LogBox, Platform, Alert, ActivityIndicator } from 'react-native';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from './src/config/firebaseConfig';
+import { resetInventoryCache } from './src/utils/inventoryCache';
+import { Notifications, isExpoGo } from './src/utils/notifications';
 
 import { enableScreens } from 'react-native-screens';
 enableScreens(true);
@@ -18,11 +20,13 @@ LogBox.ignoreLogs([
   '`expo-notifications` functionality is not fully supported in Expo Go'
 ]);
 
-// Configure notifications handler de forma segura
+// Configure notifications handler de forma segura (una sola vez)
 try {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
-      shouldShowAlert: true,
+      shouldShowAlert: true, // SDK antiguos
+      shouldShowBanner: true, // SDK 53+
+      shouldShowList: true,   // SDK 53+
       shouldPlaySound: true,
       shouldSetBadge: false,
     }),
@@ -41,15 +45,7 @@ import InventoryScreen from './src/screens/InventoryScreen';
 import HistoryDetailScreen from './src/screens/HistoryDetailScreen';
 import LocationInventoryScreen from './src/screens/LocationInventoryScreen';
 import ProductComparatorScreen from './src/screens/ProductComparatorScreen';
-
-// Configure notifications handler
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+import LoginScreen from './src/screens/LoginScreen';
 
 import { COLORS } from './src/theme/theme';
 
@@ -62,13 +58,11 @@ function HistoryStack() {
   return (
     <Stack.Navigator 
       screenOptions={{ 
-        headerStyle: { 
-          backgroundColor: COLORS.bgDark,
-          borderBottomWidth: 1,
-          borderBottomColor: COLORS.border
-        },
-        headerTintColor: COLORS.text,
-        headerTitleStyle: { fontWeight: '800', fontSize: 18, color: COLORS.text }
+        headerStyle: { backgroundColor: COLORS.bg },
+            headerShadowVisible: false,
+            headerTintColor: COLORS.text,
+            headerTitleStyle: { fontWeight: '800', fontSize: 18, color: COLORS.text },
+            contentStyle: { backgroundColor: COLORS.bg }
       }}>
       <Stack.Screen name="Historial " component={HistoryScreen} options={{ title: 'Historial de Compras' }} />
       <Stack.Screen name="HistoryDetail" component={HistoryDetailScreen} options={{ title: 'Detalle de Compra' }} />
@@ -103,52 +97,50 @@ function ShoppingTabs() {
             <View style={{
               alignItems: 'center',
               justifyContent: 'center',
-              width: 38,
-              height: 38,
-              borderRadius: 12,
-              backgroundColor: focused ? 'rgba(0, 229, 255, 0.12)' : 'transparent',
+              width: 52,
+              height: 30,
+              borderRadius: 15,
+              backgroundColor: focused ? COLORS.primarySoft : 'transparent',
             }}>
-              <Ionicons name={iconName} size={focused ? size + 1 : size} color={focused ? COLORS.cyan : color} />
+              <Ionicons name={iconName} size={21} color={focused ? COLORS.primary : color} />
             </View>
           );
         },
-        tabBarActiveTintColor: COLORS.cyan,
+        tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.textMuted,
         tabBarLabelStyle: {
           fontWeight: '700',
-          fontSize: 10.5,
-          marginTop: -2,
+          fontSize: 11,
+          marginTop: 2,
           marginBottom: Platform.OS === 'ios' ? 0 : 2
         },
         tabBarStyle: {
-          backgroundColor: COLORS.bgDark,
-          borderTopWidth: 1,
-          borderTopColor: COLORS.border,
-          paddingBottom: Math.max(insets.bottom, 6),
-          paddingTop: 6,
-          height: 64 + Math.max(insets.bottom - 10, 0),
-          elevation: 15,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: -3 },
-          shadowOpacity: 0.4,
-          shadowRadius: 12,
+          backgroundColor: COLORS.surface,
+          borderTopWidth: 0,
+          paddingBottom: Math.max(insets.bottom, 8),
+          paddingTop: 8,
+          height: 68 + Math.max(insets.bottom - 8, 0),
+          elevation: 12,
+          shadowColor: '#3B2F1E',
+          shadowOffset: { width: 0, height: -4 },
+          shadowOpacity: 0.08,
+          shadowRadius: 14,
         },
         headerStyle: {
-          backgroundColor: COLORS.bgDark,
+          backgroundColor: COLORS.bg,
           elevation: 0,
           shadowOpacity: 0,
-          borderBottomWidth: 1,
-          borderBottomColor: COLORS.border,
+          borderBottomWidth: 0,
         },
         headerTintColor: COLORS.text,
         headerTitleStyle: {
           fontWeight: '800',
-          fontSize: 18,
+          fontSize: 20,
           color: COLORS.text,
         },
-        sceneContainerStyle: {
-          backgroundColor: COLORS.bgDark
-        }
+        headerTitleAlign: 'left',
+        sceneStyle: { backgroundColor: COLORS.bg },
+        sceneContainerStyle: { backgroundColor: COLORS.bg }
       })}
     >
       <Tab.Screen name="Comprando" component={ActiveShoppingScreen} options={{ title: 'Carrito' }} />
@@ -161,12 +153,22 @@ function ShoppingTabs() {
 }
 
 export default function App() {
+  // undefined = verificando sesión guardada, null = sin sesión, objeto = usuario logueado
+  const [user, setUser] = useState(undefined);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => {
+      if (!u) resetInventoryCache(); // no dejar datos ni listeners del usuario anterior
+      setUser(u);
+    });
+    return unsub;
+  }, []);
+
   useEffect(() => {
     (async () => {
       try {
         // En Expo Go (SDK 53+), las notificaciones push de Android lanzan error.
         // En la compilación final APK (EAS Build) funcionan de forma nativa completa.
-        const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
         if (isExpoGo) {
           console.log('[App] Entorno Expo Go detectado. Las notificaciones nativas se activarán en el APK compilado.');
           return;
@@ -200,22 +202,40 @@ export default function App() {
     })();
   }, []);
 
+  // Mientras se restaura la sesión guardada
+  if (user === undefined) {
+    return (
+      <View style={{ flex: 1, backgroundColor: COLORS.bgDark, justifyContent: 'center', alignItems: 'center' }}>
+        <StatusBar style="dark" />
+        <ActivityIndicator size="large" color={COLORS.primary} />
+      </View>
+    );
+  }
+
+  // Sin sesión: solo se muestra el login (las reglas de Firestore bloquean todo lo demás)
+  if (!user) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        <LoginScreen />
+      </SafeAreaProvider>
+    );
+  }
+
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <NavigationContainer>
         <RootStack.Navigator 
           initialRouteName="Home"
           screenOptions={{
             animation: 'slide_from_right',
             animationDuration: 200,
-            headerStyle: { 
-              backgroundColor: COLORS.bgDark,
-              borderBottomWidth: 1,
-              borderBottomColor: COLORS.border
-            },
+            headerStyle: { backgroundColor: COLORS.bg },
+            headerShadowVisible: false,
             headerTintColor: COLORS.text,
-            headerTitleStyle: { fontWeight: '800', fontSize: 18, color: COLORS.text }
+            headerTitleStyle: { fontWeight: '800', fontSize: 18, color: COLORS.text },
+            contentStyle: { backgroundColor: COLORS.bg }
           }}
         >
           <RootStack.Screen 

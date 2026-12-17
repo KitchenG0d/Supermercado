@@ -1,9 +1,13 @@
 import { initializeApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
+import { initializeAuth, getReactNativePersistence, getAuth } from "firebase/auth";
+import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 // Configuración cliente de Firebase leída desde variables de entorno (.env local, no subido a GitHub).
-// Asegúrate de habilitar Firestore y Storage y configurar Reglas de Seguridad en la consola de Firebase.
+// Esta configuración NO es secreta (va dentro del APK): la seguridad real la dan
+// el login (Firebase Auth) y las reglas de firestore.rules / storage.rules.
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -19,3 +23,8 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 export const storage = getStorage(app);
+
+// Auth con sesión persistente: el usuario no tiene que volver a iniciar sesión al reabrir la app
+export const auth = Platform.OS === 'web' ? getAuth(app) : initializeAuth(app, {
+  persistence: getReactNativePersistence(AsyncStorage),
+});

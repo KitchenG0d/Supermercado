@@ -41,7 +41,7 @@ export default function HistoryScreen({ navigation }) {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#00e5ff" />
+        <ActivityIndicator size="large" color={COLORS.primary} />
         <Text style={styles.loadingText}>Cargando historial...</Text>
       </View>
     );
@@ -53,7 +53,7 @@ export default function HistoryScreen({ navigation }) {
       <View style={styles.summaryBanner}>
         <View>
           <View style={styles.badgePill}>
-            <Ionicons name="receipt" size={13} color="#00e5ff" style={{ marginRight: 5 }} />
+            <Ionicons name="receipt" size={13} color={COLORS.primary} style={{ marginRight: 5 }} />
             <Text style={styles.badgePillText}>RESUMEN DE COMPRAS</Text>
           </View>
           <Text style={styles.summarySubtitle}>
@@ -73,7 +73,7 @@ export default function HistoryScreen({ navigation }) {
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <View style={styles.emptyIconBox}>
-              <Ionicons name="receipt-outline" size={48} color="#475569" />
+              <Ionicons name="receipt-outline" size={48} color={COLORS.textMuted} />
             </View>
             <Text style={styles.emptyTitle}>Sin Compras Registradas</Text>
             <Text style={styles.emptyText}>Cuando finalices una compra en el carrito, se guardará automáticamente aquí.</Text>
@@ -86,19 +86,19 @@ export default function HistoryScreen({ navigation }) {
             onPress={() => navigation.navigate('HistoryDetail', { purchase: item })}
           >
             <View style={styles.iconContainer}>
-              <Ionicons name="basket" size={22} color="#00e5ff" />
+              <Ionicons name="basket" size={22} color={COLORS.primary} />
             </View>
             
             <View style={styles.itemInfo}>
               <Text style={styles.dateText}>{formatDate(item.date)}</Text>
               <View style={styles.metaRow}>
-                <Ionicons name="cube-outline" size={13} color="#94a3b8" style={{ marginRight: 4 }} />
+                <Ionicons name="cube-outline" size={13} color={COLORS.textSecondary} style={{ marginRight: 4 }} />
                 <Text style={styles.itemsCount}>
                   {item.items?.length || 0} {item.items?.length === 1 ? 'producto' : 'productos'}
                 </Text>
                 {item.receiptUrl ? (
                   <View style={styles.receiptTag}>
-                    <Ionicons name="image" size={11} color="#10b981" style={{ marginRight: 3 }} />
+                    <Ionicons name="image" size={11} color={COLORS.success} style={{ marginRight: 3 }} />
                     <Text style={styles.receiptTagText}>Boleta</Text>
                   </View>
                 ) : null}
@@ -108,7 +108,7 @@ export default function HistoryScreen({ navigation }) {
             <View style={styles.rightSection}>
               <Text style={styles.totalText}>${item.totalAmount?.toLocaleString('es-CL')}</Text>
               <View style={styles.chevronBox}>
-                <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+                <Ionicons name="chevron-forward" size={16} color={COLORS.textSecondary} />
               </View>
             </View>
           </TouchableOpacity>
@@ -119,45 +119,45 @@ export default function HistoryScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#070b15' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#070b15' },
-  loadingText: { marginTop: 12, color: '#94a3b8', fontSize: 14 },
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.bg },
+  loadingText: { marginTop: 12, color: COLORS.textSecondary, fontSize: 14 },
 
   // Summary Banner
   summaryBanner: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#0f172a',
+    backgroundColor: COLORS.surface,
     marginHorizontal: 16,
     marginTop: 14,
     marginBottom: 4,
     padding: 14,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: COLORS.border,
   },
   badgePill: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
+    backgroundColor: 'rgba(30, 122, 79, 0.12)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.3)',
+    borderColor: 'rgba(30, 122, 79, 0.3)',
     marginBottom: 4,
   },
   badgePillText: {
     fontSize: 10.5,
     fontWeight: '800',
-    color: '#00e5ff',
+    color: COLORS.primary,
     letterSpacing: 0.5,
   },
   summarySubtitle: {
     fontSize: 12,
-    color: '#94a3b8',
+    color: COLORS.textSecondary,
     fontWeight: '500',
   },
   summaryRight: {
@@ -165,14 +165,14 @@ const styles = StyleSheet.create({
   },
   summaryTotalLabel: {
     fontSize: 11,
-    color: '#94a3b8',
+    color: COLORS.textSecondary,
     fontWeight: '600',
     marginBottom: 1,
   },
   summaryTotalValue: {
     fontSize: 19,
     fontWeight: '900',
-    color: '#00e5ff',
+    color: COLORS.primary,
   },
   
   listContent: { padding: 16, paddingBottom: 28 },
@@ -181,46 +181,44 @@ const styles = StyleSheet.create({
     flexDirection: 'row', 
     alignItems: 'center', 
     padding: 14, 
-    backgroundColor: '#0f172a', 
+    backgroundColor: COLORS.surface, 
     borderRadius: 16, 
     marginBottom: 10, 
     borderWidth: 1, 
-    borderColor: '#1e293b',
-    borderLeftWidth: 4,
-    borderLeftColor: '#00e5ff'
+    borderColor: COLORS.border,
   },
   iconContainer: { 
     width: 44, 
     height: 44, 
     borderRadius: 14, 
-    backgroundColor: 'rgba(0, 229, 255, 0.1)', 
+    backgroundColor: 'rgba(30, 122, 79, 0.1)', 
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(30, 122, 79, 0.25)',
     justifyContent: 'center', 
     alignItems: 'center', 
     marginRight: 14 
   },
   itemInfo: { flex: 1 },
-  dateText: { fontSize: 15, fontWeight: '800', color: '#ffffff', marginBottom: 3, textTransform: 'capitalize' },
+  dateText: { fontSize: 15, fontWeight: '800', color: COLORS.text, marginBottom: 3, textTransform: 'capitalize' },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  itemsCount: { fontSize: 12.5, color: '#94a3b8', fontWeight: '500' },
+  itemsCount: { fontSize: 12.5, color: COLORS.textSecondary, fontWeight: '500' },
   receiptTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: 'rgba(46, 158, 98, 0.15)',
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 4,
   },
-  receiptTagText: { fontSize: 10, fontWeight: '700', color: '#10b981' },
+  receiptTagText: { fontSize: 10, fontWeight: '700', color: COLORS.success },
   
   rightSection: { flexDirection: 'row', alignItems: 'center' },
-  totalText: { fontSize: 17, fontWeight: '900', color: '#00e5ff', marginRight: 8 },
+  totalText: { fontSize: 17, fontWeight: '900', color: COLORS.primary, marginRight: 8 },
   chevronBox: {
     width: 26,
     height: 26,
     borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: 'rgba(27, 26, 23, 0.04)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -230,13 +228,13 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#0f172a',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: COLORS.border,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 14,
   },
-  emptyTitle: { fontSize: 18, fontWeight: '800', color: '#ffffff', marginBottom: 4 },
-  emptyText: { color: '#64748b', fontSize: 14, textAlign: 'center', lineHeight: 20 }
+  emptyTitle: { fontSize: 18, fontWeight: '800', color: COLORS.text, marginBottom: 4 },
+  emptyText: { color: COLORS.textMuted, fontSize: 14, textAlign: 'center', lineHeight: 20 }
 });

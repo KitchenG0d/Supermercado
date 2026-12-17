@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,7 @@ import {
   Platform,
   KeyboardAvoidingView
 } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import {
   collection,
@@ -26,8 +26,10 @@ import {
 } from 'firebase/firestore';
 import { db } from '../config/firebaseConfig';
 import { Ionicons } from '@expo/vector-icons';
+import ScannerModal from '../components/ScannerModal';
 import { lookupProductBarcode } from '../services/productLookupService';
 
+import { COLORS } from '../theme/theme';
 const { width } = Dimensions.get('window');
 
 export default function ActiveShoppingScreen() {
@@ -94,7 +96,16 @@ export default function ActiveShoppingScreen() {
    * 1. Auto-rellena nombre y marca si ya existen en Firestore o servicios externos.
    * 2. Cambia a la pestaña 'add' para completar precio/cantidad fácilmente.
    */
+  // Bloqueo síncrono: la cámara dispara onBarcodeScanned varias veces por segundo
+  // y el estado 'scanning' no alcanza a actualizarse entre llamadas.
+  const scanLockRef = useRef(false);
+  useEffect(() => {
+    if (scanning) scanLockRef.current = false;
+  }, [scanning]);
+
   const handleBarcodeScanned = async ({ data }) => {
+    if (!data || scanLockRef.current) return;
+    scanLockRef.current = true;
     setScanning(false);
     setActiveTab('add');
     const cleanCode = String(data).trim();
@@ -388,54 +399,23 @@ export default function ActiveShoppingScreen() {
 
   const CustomButton = ({ title, onPress, color, icon, textColor, style }) => (
     <TouchableOpacity
-      style={[styles.customButton, { backgroundColor: color || '#00e5ff' }, style]}
+      style={[styles.customButton, { backgroundColor: color || COLORS.primary }, style]}
       onPress={onPress}
       activeOpacity={0.8}
     >
-      {icon && <Ionicons name={icon} size={20} color={textColor || (color ? '#fff' : '#000')} style={{ marginRight: 8 }} />}
-      <Text style={[styles.customButtonText, { color: textColor || (color ? '#fff' : '#000') }]}>{title}</Text>
+      {icon && <Ionicons name={icon} size={20} color={textColor || (color ? COLORS.onPrimary : COLORS.text)} style={{ marginRight: 8 }} />}
+      <Text style={[styles.customButtonText, { color: textColor || (color ? COLORS.onPrimary : COLORS.text) }]}>{title}</Text>
     </TouchableOpacity>
   );
 
   return (
     <View style={styles.container}>
       {/* Modal de Cámara Profesional con Retícula */}
-      <Modal
+      <ScannerModal
         visible={scanning}
-        animationType="slide"
-        onRequestClose={() => setScanning(false)}
-      >
-        <View style={styles.cameraModalContainer}>
-          <CameraView
-            style={StyleSheet.absoluteFill}
-            facing="back"
-            barcodeScannerSettings={{
-              barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'qr']
-            }}
-            onBarcodeScanned={handleBarcodeScanned}
-          />
-          <View style={styles.reticleContainer}>
-            <View style={styles.reticleBox}>
-              <View style={[styles.reticleCorner, styles.topLeft]} />
-              <View style={[styles.reticleCorner, styles.topRight]} />
-              <View style={[styles.reticleCorner, styles.bottomLeft]} />
-              <View style={[styles.reticleCorner, styles.bottomRight]} />
-              <View style={styles.reticleLaser} />
-            </View>
-            <Text style={styles.reticleHint}>Enfoca el código de barras en el marco</Text>
-          </View>
-
-          <View style={styles.cameraControls}>
-            <TouchableOpacity
-              style={styles.cancelScanBtn}
-              onPress={() => setScanning(false)}
-            >
-              <Ionicons name="close-circle" size={22} color="#fff" style={{ marginRight: 6 }} />
-              <Text style={styles.cancelScanText}>Cancelar Escaneo</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+        onClose={() => setScanning(false)}
+        onBarcodeScanned={handleBarcodeScanned}
+      />
 
       {/* Selector de Pestaña Superior: Separación en dos vistas */}
       <View style={styles.segmentContainer}>
@@ -447,7 +427,7 @@ export default function ActiveShoppingScreen() {
           <Ionicons
             name={activeTab === 'cart' ? 'cart' : 'cart-outline'}
             size={18}
-            color={activeTab === 'cart' ? '#00e5ff' : '#94a3b8'}
+            color={activeTab === 'cart' ? COLORS.primary : COLORS.textSecondary}
             style={{ marginRight: 6 }}
           />
           <Text style={[styles.segmentText, activeTab === 'cart' && styles.segmentTextActive]}>
@@ -463,7 +443,7 @@ export default function ActiveShoppingScreen() {
           <Ionicons
             name={activeTab === 'add' ? 'add-circle' : 'add-circle-outline'}
             size={18}
-            color={activeTab === 'add' ? '#00e5ff' : '#94a3b8'}
+            color={activeTab === 'add' ? COLORS.primary : COLORS.textSecondary}
             style={{ marginRight: 6 }}
           />
           <Text style={[styles.segmentText, activeTab === 'add' && styles.segmentTextActive]}>
@@ -499,7 +479,7 @@ export default function ActiveShoppingScreen() {
               onPress={() => setActiveTab('add')}
               activeOpacity={0.8}
             >
-              <Ionicons name="add-circle" size={17} color="#00e5ff" style={{ marginRight: 6 }} />
+              <Ionicons name="add-circle" size={17} color={COLORS.primary} style={{ marginRight: 6 }} />
               <Text style={styles.cartQuickBtnAddText}>Agregar Manual</Text>
             </TouchableOpacity>
 
@@ -508,7 +488,7 @@ export default function ActiveShoppingScreen() {
               onPress={startScanning}
               activeOpacity={0.8}
             >
-              <Ionicons name="barcode-outline" size={17} color="#000" style={{ marginRight: 6 }} />
+              <Ionicons name="barcode-outline" size={17} color={COLORS.text} style={{ marginRight: 6 }} />
               <Text style={styles.cartQuickBtnScanText}>Escanear Código</Text>
             </TouchableOpacity>
           </View>
@@ -517,7 +497,7 @@ export default function ActiveShoppingScreen() {
           {items.length === 0 ? (
             <View style={styles.emptyCartContainer}>
               <View style={styles.emptyCartIconWrap}>
-                <Ionicons name="cart-outline" size={48} color="#475569" />
+                <Ionicons name="cart-outline" size={48} color={COLORS.textMuted} />
               </View>
               <Text style={styles.emptyCartTitle}>Tu carrito está vacío</Text>
               <Text style={styles.emptyCartSubtitle}>
@@ -528,7 +508,7 @@ export default function ActiveShoppingScreen() {
                 onPress={() => setActiveTab('add')}
                 activeOpacity={0.8}
               >
-                <Ionicons name="add-circle" size={19} color="#000" style={{ marginRight: 8 }} />
+                <Ionicons name="add-circle" size={19} color={COLORS.text} style={{ marginRight: 8 }} />
                 <Text style={styles.emptyAddBtnText}>Comenzar a Agregar Productos</Text>
               </TouchableOpacity>
             </View>
@@ -550,7 +530,7 @@ export default function ActiveShoppingScreen() {
                     {item.hasPromo && item.promoDetails ? (
                       <View style={styles.itemPromoBadgeRow}>
                         <View style={styles.itemPromoTag}>
-                          <Ionicons name="pricetag" size={11} color="#fbbf24" style={{ marginRight: 4 }} />
+                          <Ionicons name="pricetag" size={11} color={COLORS.warningText} style={{ marginRight: 4 }} />
                           <Text style={styles.itemPromoTagText}>Oferta {item.promoDetails.promoText}</Text>
                         </View>
                         <Text style={styles.itemMath}>
@@ -574,7 +554,7 @@ export default function ActiveShoppingScreen() {
                           onPress={() => updateItemQuantity(index, -1)}
                           activeOpacity={0.7}
                         >
-                          <Ionicons name="remove" size={16} color="#00e5ff" />
+                          <Ionicons name="remove" size={16} color={COLORS.primary} />
                         </TouchableOpacity>
                         <Text style={styles.stepperItemQty}>{item.quantity}</Text>
                         <TouchableOpacity
@@ -582,7 +562,7 @@ export default function ActiveShoppingScreen() {
                           onPress={() => updateItemQuantity(index, 1)}
                           activeOpacity={0.7}
                         >
-                          <Ionicons name="add" size={16} color="#00e5ff" />
+                          <Ionicons name="add" size={16} color={COLORS.primary} />
                         </TouchableOpacity>
                       </View>
 
@@ -593,7 +573,7 @@ export default function ActiveShoppingScreen() {
                   </View>
 
                   <TouchableOpacity style={styles.deleteBtn} onPress={() => removeItem(index)}>
-                    <Ionicons name="trash-outline" size={18} color="#f43f5e" />
+                    <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
                   </TouchableOpacity>
                 </View>
               )}
@@ -609,8 +589,8 @@ export default function ActiveShoppingScreen() {
             <CustomButton
               title="Finalizar Compra"
               onPress={finalizeShopping}
-              color="#10b981"
-              textColor="#fff"
+              color={COLORS.success}
+              textColor={COLORS.onPrimary}
               icon="checkmark-done-circle"
             />
           </View>
@@ -631,9 +611,9 @@ export default function ActiveShoppingScreen() {
           {/* Barra de Estado Mini del Carro */}
           <View style={styles.addCartMiniBar}>
             <View style={styles.addCartMiniBarLeft}>
-              <Ionicons name="cart" size={18} color="#00e5ff" style={{ marginRight: 8 }} />
+              <Ionicons name="cart" size={18} color={COLORS.primary} style={{ marginRight: 8 }} />
               <Text style={styles.addCartMiniBarText}>
-                Carro: <Text style={{ color: '#00e5ff', fontWeight: '800' }}>{items.length} prod.</Text> (${globalTotal.toLocaleString('es-CL')})
+                Carro: <Text style={{ color: COLORS.primary, fontWeight: '800' }}>{items.length} prod.</Text> (${globalTotal.toLocaleString('es-CL')})
               </Text>
             </View>
             <TouchableOpacity
@@ -648,7 +628,7 @@ export default function ActiveShoppingScreen() {
           {/* Feedback sutil no bloqueante */}
           {recentAdded ? (
             <View style={styles.addedFeedbackBar}>
-              <Ionicons name="checkmark-circle" size={16} color="#10b981" style={{ marginRight: 6 }} />
+              <Ionicons name="checkmark-circle" size={16} color={COLORS.success} style={{ marginRight: 6 }} />
               <Text style={styles.addedFeedbackText}>"{recentAdded}" agregado al carro</Text>
             </View>
           ) : null}
@@ -658,8 +638,8 @@ export default function ActiveShoppingScreen() {
               title="Escanear Código de Barras"
               onPress={startScanning}
               icon="barcode-outline"
-              color="#00e5ff"
-              textColor="#000"
+              color={COLORS.primary}
+              textColor={COLORS.onPrimary}
             />
 
             <View style={{ height: 16 }} />
@@ -668,7 +648,7 @@ export default function ActiveShoppingScreen() {
             <TextInput
               style={styles.input}
               placeholder="Ej: Leche Entera 1L"
-              placeholderTextColor="#64748b"
+              placeholderTextColor={COLORS.textMuted}
               value={name}
               onChangeText={setName}
             />
@@ -677,7 +657,7 @@ export default function ActiveShoppingScreen() {
             <TextInput
               style={styles.input}
               placeholder="Ej: Colun, Soprole"
-              placeholderTextColor="#64748b"
+              placeholderTextColor={COLORS.textMuted}
               value={brand}
               onChangeText={setBrand}
             />
@@ -688,7 +668,7 @@ export default function ActiveShoppingScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="Ej: 1190"
-                  placeholderTextColor="#64748b"
+                  placeholderTextColor={COLORS.textMuted}
                   value={price}
                   onChangeText={setPrice}
                   keyboardType="numeric"
@@ -707,7 +687,7 @@ export default function ActiveShoppingScreen() {
                       setQuantity(q.toString());
                     }}
                   >
-                    <Ionicons name="remove" size={18} color="#00e5ff" />
+                    <Ionicons name="remove" size={18} color={COLORS.primary} />
                   </TouchableOpacity>
                   <TextInput
                     style={styles.formStepperInput}
@@ -722,7 +702,7 @@ export default function ActiveShoppingScreen() {
                       setQuantity(q.toString());
                     }}
                   >
-                    <Ionicons name="add" size={18} color="#00e5ff" />
+                    <Ionicons name="add" size={18} color={COLORS.primary} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -737,7 +717,7 @@ export default function ActiveShoppingScreen() {
               <Ionicons
                 name={hasPromo ? "pricetag" : "pricetag-outline"}
                 size={18}
-                color={hasPromo ? "#fbbf24" : "#64748b"}
+                color={hasPromo ? COLORS.warningText : COLORS.textMuted}
               />
               <Text style={[styles.promoToggleText, hasPromo && styles.promoToggleTextActive]}>
                 {hasPromo ? "Oferta activada (Ej: 2x300, 5x1000)" : "¿Tiene oferta? (Ej: 2x300, 5x1000)"}
@@ -745,7 +725,7 @@ export default function ActiveShoppingScreen() {
               <Ionicons
                 name={hasPromo ? "checkbox" : "square-outline"}
                 size={20}
-                color={hasPromo ? "#fbbf24" : "#64748b"}
+                color={hasPromo ? COLORS.warningText : COLORS.textMuted}
               />
             </TouchableOpacity>
 
@@ -759,7 +739,7 @@ export default function ActiveShoppingScreen() {
                     <TextInput
                       style={styles.promoInput}
                       placeholder="Ej: 2"
-                      placeholderTextColor="#64748b"
+                      placeholderTextColor={COLORS.textMuted}
                       value={promoQty}
                       onChangeText={setPromoQty}
                       keyboardType="numeric"
@@ -773,7 +753,7 @@ export default function ActiveShoppingScreen() {
                     <TextInput
                       style={styles.promoInput}
                       placeholder="Ej: 300"
-                      placeholderTextColor="#64748b"
+                      placeholderTextColor={COLORS.textMuted}
                       value={promoPrice}
                       onChangeText={setPromoPrice}
                       keyboardType="numeric"
@@ -793,8 +773,8 @@ export default function ActiveShoppingScreen() {
             <CustomButton
               title="Agregar al Carrito"
               onPress={addItem}
-              color="#00e5ff"
-              textColor="#000"
+              color={COLORS.primary}
+              textColor={COLORS.onPrimary}
               icon="add-circle"
             />
           </View>
@@ -805,7 +785,7 @@ export default function ActiveShoppingScreen() {
             onPress={() => setActiveTab('cart')}
             activeOpacity={0.8}
           >
-            <Ionicons name="cart-outline" size={20} color="#00e5ff" style={{ marginRight: 8 }} />
+            <Ionicons name="cart-outline" size={20} color={COLORS.primary} style={{ marginRight: 8 }} />
             <Text style={styles.goToCartBtnText}>
               Ver Lista del Carro ({items.length} {items.length === 1 ? 'producto' : 'productos'})
             </Text>
@@ -818,19 +798,19 @@ export default function ActiveShoppingScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#070b15' },
+  container: { flex: 1, backgroundColor: COLORS.bg },
 
   // Selector de Pestaña Superior
   segmentContainer: {
     flexDirection: 'row',
-    backgroundColor: '#0b1120',
+    backgroundColor: COLORS.bgAlt,
     marginHorizontal: 16,
     marginTop: 12,
     marginBottom: 10,
     padding: 4,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: COLORS.border,
   },
   segmentBtn: {
     flex: 1,
@@ -841,10 +821,10 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   segmentBtnActive: {
-    backgroundColor: '#0f172a',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.35)',
-    shadowColor: '#00e5ff',
+    borderColor: 'rgba(30, 122, 79, 0.35)',
+    shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
@@ -853,10 +833,10 @@ const styles = StyleSheet.create({
   segmentText: {
     fontSize: 13.5,
     fontWeight: '700',
-    color: '#94a3b8',
+    color: COLORS.textSecondary,
   },
   segmentTextActive: {
-    color: '#00e5ff',
+    color: COLORS.primary,
     fontWeight: '800',
   },
 
@@ -870,13 +850,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#0f172a',
+    backgroundColor: COLORS.surface,
     marginHorizontal: 16,
     marginBottom: 10,
     padding: 14,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(30, 122, 79, 0.25)',
   },
   cartSummaryLeft: {
     flex: 1,
@@ -885,7 +865,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
+    backgroundColor: 'rgba(30, 122, 79, 0.12)',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
@@ -895,18 +875,18 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#00e5ff',
+    backgroundColor: COLORS.primary,
     marginRight: 6,
   },
   cartLiveText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#00e5ff',
+    color: COLORS.primary,
     letterSpacing: 0.5,
   },
   cartItemsCount: {
     fontSize: 12.5,
-    color: '#94a3b8',
+    color: COLORS.textSecondary,
     fontWeight: '500',
   },
   cartSummaryRight: {
@@ -914,14 +894,14 @@ const styles = StyleSheet.create({
   },
   cartTotalMiniLabel: {
     fontSize: 11,
-    color: '#94a3b8',
+    color: COLORS.textSecondary,
     fontWeight: '600',
     marginBottom: 1,
   },
   cartTotalMiniValue: {
     fontSize: 22,
     fontWeight: '900',
-    color: '#00e5ff',
+    color: COLORS.primary,
   },
 
   // Acciones Rápidas del Carro
@@ -936,30 +916,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0f172a',
+    backgroundColor: COLORS.surface,
     paddingVertical: 10,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.3)',
+    borderColor: 'rgba(30, 122, 79, 0.3)',
   },
   cartQuickBtnAddText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#00e5ff',
+    color: COLORS.primary,
   },
   cartQuickBtnScan: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#00e5ff',
+    backgroundColor: COLORS.primary,
     paddingVertical: 10,
     borderRadius: 12,
   },
   cartQuickBtnScanText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#000000',
+    color: COLORS.text,
   },
 
   // Empty State del Carro
@@ -973,9 +953,9 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 44,
-    backgroundColor: '#0f172a',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: COLORS.border,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 18,
@@ -983,13 +963,13 @@ const styles = StyleSheet.create({
   emptyCartTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#ffffff',
+    color: COLORS.text,
     marginBottom: 8,
     textAlign: 'center',
   },
   emptyCartSubtitle: {
     fontSize: 13.5,
-    color: '#94a3b8',
+    color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 22,
@@ -997,7 +977,7 @@ const styles = StyleSheet.create({
   emptyAddBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#00e5ff',
+    backgroundColor: COLORS.primary,
     paddingVertical: 13,
     paddingHorizontal: 22,
     borderRadius: 14,
@@ -1005,7 +985,7 @@ const styles = StyleSheet.create({
   emptyAddBtnText: {
     fontSize: 14.5,
     fontWeight: '800',
-    color: '#000000',
+    color: COLORS.text,
   },
 
   // Escáner en Modal con Retícula
@@ -1026,13 +1006,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 28,
     height: 28,
-    borderColor: '#00e5ff',
+    borderColor: COLORS.primary,
   },
   topLeft: {
     top: 0,
     left: 0,
     borderTopWidth: 4,
-    borderLeftWidth: 4,
     borderTopLeftRadius: 10,
   },
   topRight: {
@@ -1046,7 +1025,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     borderBottomWidth: 4,
-    borderLeftWidth: 4,
     borderBottomLeftRadius: 10,
   },
   bottomRight: {
@@ -1059,14 +1037,14 @@ const styles = StyleSheet.create({
   reticleLaser: {
     width: '90%',
     height: 2,
-    backgroundColor: 'rgba(0, 229, 255, 0.75)',
+    backgroundColor: 'rgba(30, 122, 79, 0.75)',
   },
   reticleHint: {
-    color: '#ffffff',
+    color: COLORS.text,
     fontSize: 14,
     fontWeight: '700',
     marginTop: 20,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: 'rgba(27, 26, 23, 0.45)',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 12,
@@ -1082,13 +1060,13 @@ const styles = StyleSheet.create({
   cancelScanBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#e11d48',
+    backgroundColor: COLORS.dangerDark,
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 24,
   },
   cancelScanText: {
-    color: '#ffffff',
+    color: COLORS.text,
     fontWeight: '700',
     fontSize: 15,
   },
@@ -1100,7 +1078,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', 
     paddingVertical: 14, 
     borderRadius: 14,
-    shadowColor: '#00e5ff',
+    shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
@@ -1117,7 +1095,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#0f172a',
+    backgroundColor: COLORS.surface,
     marginHorizontal: 16,
     marginTop: 4,
     marginBottom: 8,
@@ -1125,7 +1103,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: COLORS.border,
   },
   addCartMiniBarLeft: {
     flexDirection: 'row',
@@ -1133,7 +1111,7 @@ const styles = StyleSheet.create({
   },
   addCartMiniBarText: {
     fontSize: 13,
-    color: '#94a3b8',
+    color: COLORS.textSecondary,
     fontWeight: '500',
   },
   addCartMiniBarBtn: {
@@ -1143,7 +1121,7 @@ const styles = StyleSheet.create({
   addCartMiniBarBtnText: {
     fontSize: 12.5,
     fontWeight: '800',
-    color: '#00e5ff',
+    color: COLORS.primary,
   },
 
   // Feedback Bar
@@ -1151,9 +1129,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: 'rgba(46, 158, 98, 0.15)',
     borderWidth: 1,
-    borderColor: '#10b981',
+    borderColor: COLORS.success,
     marginHorizontal: 16,
     marginBottom: 6,
     paddingVertical: 8,
@@ -1161,34 +1139,34 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   addedFeedbackText: {
-    color: '#10b981',
+    color: COLORS.success,
     fontSize: 13,
     fontWeight: '700',
   },
 
   // Form Card
   formCard: { 
-    backgroundColor: '#0f172a', 
+    backgroundColor: COLORS.surface, 
     marginHorizontal: 16, 
     marginTop: 6,
     marginBottom: 14,
     padding: 18, 
     borderRadius: 18, 
     borderWidth: 1, 
-    borderColor: '#1e293b' 
+    borderColor: COLORS.border 
   },
-  fieldLabel: { fontSize: 12, fontWeight: '700', color: '#94a3b8', marginBottom: 6 },
-  inputMiniLabel: { fontSize: 11, fontWeight: '700', color: '#fbbf24', marginBottom: 4, textAlign: 'center' },
+  fieldLabel: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary, marginBottom: 6 },
+  inputMiniLabel: { fontSize: 11, fontWeight: '700', color: COLORS.warningText, marginBottom: 4, textAlign: 'center' },
   input: { 
-    backgroundColor: '#070b15', 
-    color: '#ffffff', 
+    backgroundColor: COLORS.bg, 
+    color: COLORS.text, 
     padding: 12, 
     marginBottom: 12, 
     borderRadius: 10, 
     fontSize: 14.5, 
     fontWeight: '500', 
     borderWidth: 1, 
-    borderColor: '#334155' 
+    borderColor: COLORS.borderStrong 
   },
   row: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 6 },
   flex1: { flex: 1 },
@@ -1197,10 +1175,10 @@ const styles = StyleSheet.create({
   formStepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#070b15',
+    backgroundColor: COLORS.bg,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: COLORS.borderStrong,
     overflow: 'hidden',
   },
   formStepperBtn: {
@@ -1211,7 +1189,7 @@ const styles = StyleSheet.create({
   },
   formStepperInput: {
     flex: 1,
-    color: '#ffffff',
+    color: COLORS.text,
     fontSize: 15,
     fontWeight: '800',
     textAlign: 'center',
@@ -1223,32 +1201,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#070b15',
+    backgroundColor: COLORS.bg,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: COLORS.border,
     padding: 12,
     borderRadius: 10,
     marginVertical: 10
   },
   promoToggleBtnActive: {
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    borderColor: '#f59e0b'
+    backgroundColor: 'rgba(199, 134, 27, 0.12)',
+    borderColor: COLORS.warning
   },
   promoToggleText: {
     flex: 1,
     fontSize: 13,
     fontWeight: '600',
-    color: '#94a3b8',
+    color: COLORS.textSecondary,
     marginLeft: 8
   },
   promoToggleTextActive: {
-    color: '#fbbf24',
+    color: COLORS.warningText,
     fontWeight: '700'
   },
   promoBox: {
-    backgroundColor: '#070b15',
+    backgroundColor: COLORS.bg,
     borderWidth: 1.5,
-    borderColor: '#f59e0b',
+    borderColor: COLORS.warning,
     padding: 12,
     borderRadius: 12,
     marginBottom: 14
@@ -1256,7 +1234,7 @@ const styles = StyleSheet.create({
   promoBoxTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#fbbf24',
+    color: COLORS.warningText,
     marginBottom: 6
   },
   promoRow: {
@@ -1267,16 +1245,16 @@ const styles = StyleSheet.create({
   promoMultiplierText: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#fbbf24',
+    color: COLORS.warningText,
     marginTop: 14
   },
   promoInput: {
-    backgroundColor: '#0f172a',
-    color: '#ffffff',
+    backgroundColor: COLORS.surface,
+    color: COLORS.text,
     padding: 10,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#f59e0b',
+    borderColor: COLORS.warning,
     fontSize: 15,
     fontWeight: '700',
     textAlign: 'center'
@@ -1284,7 +1262,7 @@ const styles = StyleSheet.create({
   promoPreviewText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#fbbf24',
+    color: COLORS.warningText,
     marginTop: 8,
     lineHeight: 16
   },
@@ -1298,37 +1276,35 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.3)',
-    backgroundColor: '#0f172a',
+    borderColor: 'rgba(30, 122, 79, 0.3)',
+    backgroundColor: COLORS.surface,
   },
   goToCartBtnText: {
     fontSize: 14.5,
     fontWeight: '800',
-    color: '#00e5ff',
+    color: COLORS.primary,
   },
 
   // FlatList de Productos en Carrito
   listContent: { paddingHorizontal: 16, paddingBottom: 16 },
   itemCard: { 
-    backgroundColor: '#0f172a', 
+    backgroundColor: COLORS.surface, 
     padding: 14, 
     borderRadius: 16, 
     marginBottom: 10, 
     flexDirection: 'row', 
     alignItems: 'center', 
     borderWidth: 1, 
-    borderColor: '#1e293b',
-    borderLeftWidth: 4,
-    borderLeftColor: '#00e5ff'
+    borderColor: COLORS.border,
   },
   itemInfo: { flex: 1 },
-  itemName: { fontSize: 15.5, fontWeight: '800', color: '#ffffff', marginBottom: 2, lineHeight: 20 },
-  itemBrand: { fontSize: 12.5, color: '#94a3b8', marginBottom: 4 },
+  itemName: { fontSize: 15.5, fontWeight: '800', color: COLORS.text, marginBottom: 2, lineHeight: 20 },
+  itemBrand: { fontSize: 12.5, color: COLORS.textSecondary, marginBottom: 4 },
   itemPromoBadgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
-  itemPromoTag: { backgroundColor: 'rgba(245, 158, 11, 0.18)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, flexDirection: 'row', alignItems: 'center' },
-  itemPromoTagText: { fontSize: 11, fontWeight: '700', color: '#fbbf24' },
+  itemPromoTag: { backgroundColor: 'rgba(199, 134, 27, 0.18)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, flexDirection: 'row', alignItems: 'center' },
+  itemPromoTagText: { fontSize: 11, fontWeight: '700', color: COLORS.warningText },
   itemPriceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  itemMath: { fontSize: 12.5, color: '#94a3b8', fontWeight: '500' },
+  itemMath: { fontSize: 12.5, color: COLORS.textSecondary, fontWeight: '500' },
   
   // Fila inferior de cada tarjeta (stepper + subtotal)
   itemBottomRow: {
@@ -1340,10 +1316,10 @@ const styles = StyleSheet.create({
   itemStepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#070b15',
+    backgroundColor: COLORS.bg,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: COLORS.border,
     paddingHorizontal: 4,
     paddingVertical: 2,
   },
@@ -1353,27 +1329,27 @@ const styles = StyleSheet.create({
   stepperItemQty: {
     fontSize: 13.5,
     fontWeight: '800',
-    color: '#ffffff',
+    color: COLORS.text,
     paddingHorizontal: 10,
   },
-  itemSubtotal: { fontSize: 17, fontWeight: '900', color: '#00e5ff' },
-  deleteBtn: { padding: 9, backgroundColor: 'rgba(244, 63, 94, 0.12)', borderRadius: 10, marginLeft: 10 },
+  itemSubtotal: { fontSize: 17, fontWeight: '900', color: COLORS.primary },
+  deleteBtn: { padding: 9, backgroundColor: 'rgba(214, 69, 50, 0.12)', borderRadius: 10, marginLeft: 10 },
 
   // Footer
   footer: { 
-    backgroundColor: '#0f172a', 
+    backgroundColor: COLORS.surface, 
     padding: 16, 
     borderTopLeftRadius: 24, 
     borderTopRightRadius: 24, 
     borderTopWidth: 1, 
-    borderTopColor: '#1e293b',
-    shadowColor: '#000',
+    borderTopColor: COLORS.border,
+    shadowColor: '#3B2F1E',
     shadowOffset: { width: 0, height: -3 },
     shadowOpacity: 0.3,
     shadowRadius: 10,
     elevation: 8
   },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  totalLabel: { fontSize: 15, color: '#94a3b8', fontWeight: '600' },
-  totalValue: { fontSize: 26, fontWeight: '900', color: '#00e5ff' },
+  totalLabel: { fontSize: 15, color: COLORS.textSecondary, fontWeight: '600' },
+  totalValue: { fontSize: 26, fontWeight: '900', color: COLORS.primary },
 });

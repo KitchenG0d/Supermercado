@@ -26,7 +26,7 @@ export default function LiveViewScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#00e5ff" />
+        <ActivityIndicator size="large" color={COLORS.primary} />
         <Text style={styles.loadingText}>Sincronizando con el carrito...</Text>
       </View>
     );
@@ -36,7 +36,7 @@ export default function LiveViewScreen() {
     return (
       <View style={styles.center}>
         <View style={styles.emptyIconBox}>
-          <Ionicons name="radio-outline" size={48} color="#475569" />
+          <Ionicons name="radio-outline" size={48} color={COLORS.textMuted} />
         </View>
         <Text style={styles.emptyTitle}>Sin Compra en Curso</Text>
         <Text style={styles.emptyText}>
@@ -68,7 +68,7 @@ export default function LiveViewScreen() {
         renderItem={({ item }) => (
           <View style={styles.itemCard}>
             <View style={styles.itemIconContainer}>
-              <Ionicons name="cart-outline" size={18} color="#00e5ff" />
+              <Ionicons name="cart-outline" size={18} color={COLORS.primary} />
             </View>
             <View style={styles.itemInfo}>
               <Text style={styles.itemName}>{item.name}</Text>
@@ -99,115 +99,113 @@ export default function LiveViewScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#070b15' },
+  container: { flex: 1, backgroundColor: COLORS.bg },
   center: { 
     flex: 1, 
     justifyContent: 'center', 
     alignItems: 'center', 
     padding: 32, 
-    backgroundColor: '#070b15' 
+    backgroundColor: COLORS.bg 
   },
-  loadingText: { marginTop: 14, fontSize: 14, color: '#94a3b8' },
+  loadingText: { marginTop: 14, fontSize: 14, color: COLORS.textSecondary },
   
   emptyIconBox: {
     width: 90,
     height: 90,
     borderRadius: 45,
-    backgroundColor: '#0f172a',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: COLORS.border,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
   },
-  emptyTitle: { fontSize: 20, fontWeight: '800', color: '#ffffff', marginBottom: 8 },
-  emptyText: { fontSize: 14, color: '#94a3b8', textAlign: 'center', lineHeight: 21 },
+  emptyTitle: { fontSize: 20, fontWeight: '800', color: COLORS.text, marginBottom: 8 },
+  emptyText: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center', lineHeight: 21 },
   
   header: { 
     alignItems: 'center', 
     paddingVertical: 14, 
     paddingHorizontal: 20,
-    backgroundColor: '#0f172a', 
+    backgroundColor: COLORS.surface, 
     borderBottomWidth: 1, 
-    borderBottomColor: '#1e293b',
+    borderBottomColor: COLORS.border,
     marginBottom: 8 
   },
   liveIndicatorBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(244, 63, 94, 0.15)',
+    backgroundColor: 'rgba(214, 69, 50, 0.15)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(244, 63, 94, 0.35)',
+    borderColor: 'rgba(214, 69, 50, 0.35)',
     marginBottom: 4,
   },
   pulseDot: {
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: '#f43f5e',
+    backgroundColor: COLORS.danger,
     marginRight: 7,
   },
   liveBadgeText: {
     fontSize: 11,
     fontWeight: '900',
-    color: '#f43f5e',
+    color: COLORS.danger,
     letterSpacing: 0.6,
   },
   headerSubtitle: {
     fontSize: 12.5,
-    color: '#94a3b8',
+    color: COLORS.textSecondary,
     fontWeight: '500',
   },
   
   listContent: { padding: 16, paddingBottom: 24 },
   itemCard: { 
-    backgroundColor: '#0f172a', 
+    backgroundColor: COLORS.surface, 
     padding: 14, 
     borderRadius: 16, 
     marginBottom: 10, 
     flexDirection: 'row', 
     alignItems: 'center', 
     borderWidth: 1, 
-    borderColor: '#1e293b',
-    borderLeftWidth: 4,
-    borderLeftColor: '#00e5ff'
+    borderColor: COLORS.border,
   },
   itemIconContainer: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
+    backgroundColor: 'rgba(30, 122, 79, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(30, 122, 79, 0.25)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
   },
   itemInfo: { flex: 1 },
-  itemName: { fontSize: 15, fontWeight: '800', color: '#ffffff', marginBottom: 2 },
-  itemBrand: { fontSize: 12.5, color: '#94a3b8', marginBottom: 4 },
+  itemName: { fontSize: 15, fontWeight: '800', color: COLORS.text, marginBottom: 2 },
+  itemBrand: { fontSize: 12.5, color: COLORS.textSecondary, marginBottom: 4 },
   itemPriceRow: { flexDirection: 'row', alignItems: 'center' },
-  itemMath: { fontSize: 12.5, color: '#94a3b8', fontWeight: '500' },
-  itemSubtotal: { fontSize: 17, fontWeight: '900', color: '#00e5ff', marginLeft: 12 },
+  itemMath: { fontSize: 12.5, color: COLORS.textSecondary, fontWeight: '500' },
+  itemSubtotal: { fontSize: 17, fontWeight: '900', color: COLORS.primary, marginLeft: 12 },
   
   footer: { 
-    backgroundColor: '#0f172a', 
+    backgroundColor: COLORS.surface, 
     padding: 20, 
     borderTopLeftRadius: 24, 
     borderTopRightRadius: 24, 
     borderTopWidth: 1, 
-    borderTopColor: '#1e293b',
-    shadowColor: '#000',
+    borderTopColor: COLORS.border,
+    shadowColor: '#3B2F1E',
     shadowOffset: { width: 0, height: -3 },
     shadowOpacity: 0.3,
     shadowRadius: 10,
     elevation: 8,
   },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  totalLabel: { fontSize: 16, color: '#94a3b8', fontWeight: '700' },
-  totalSubtext: { fontSize: 11, color: '#64748b', marginTop: 2 },
-  totalValue: { fontSize: 26, fontWeight: '900', color: '#00e5ff' },
+  totalLabel: { fontSize: 16, color: COLORS.textSecondary, fontWeight: '700' },
+  totalSubtext: { fontSize: 11, color: COLORS.textMuted, marginTop: 2 },
+  totalValue: { fontSize: 26, fontWeight: '900', color: COLORS.primary },
 });

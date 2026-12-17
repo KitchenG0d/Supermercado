@@ -1,5 +1,9 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../config/firebaseConfig';
+import { nameWithSize, formatSize } from '../utils/priceUtils';
+
+// '1L' era el valor por defecto antiguo de "quantity": no sirve como tamaño real
+const realQuantity = (q) => (q && String(q).trim() !== '1L' ? q : '');
 
 /**
  * Consulta en paralelo múltiples tiendas, catálogos y bases de datos públicas
@@ -16,7 +20,7 @@ export async function lookupProductBarcode(barcode) {
     if (productSnap.exists()) {
       const data = productSnap.data();
       return {
-        name: (data.name || data.nombre || '').trim(),
+        name: nameWithSize(data.name || data.nombre || '', realQuantity(data.quantity || data.cantidad)),
         brand: (data.brand || data.marca || '').trim(),
         isSaved: true
       };
@@ -27,7 +31,7 @@ export async function lookupProductBarcode(barcode) {
     if (altSnap.exists()) {
       const altData = altSnap.data();
       return {
-        name: (altData.name || altData.nombre || '').trim(),
+        name: nameWithSize(altData.name || altData.nombre || '', realQuantity(altData.quantity || altData.cantidad)),
         brand: (altData.brand || altData.marca || '').trim(),
         isSaved: true
       };
@@ -63,7 +67,9 @@ export async function lookupProductBarcode(barcode) {
         if (json.status === 1 && json.product) {
           const name = json.product.product_name_es || json.product.product_name || '';
           const brand = json.product.brands || '';
-          if (name) return { name, brand, source: 'openfoodfacts' };
+          const size = json.product.quantity
+            || (json.product.product_quantity ? `${json.product.product_quantity} ${json.product.product_quantity_unit || 'g'}` : '');
+          if (name) return { name, brand, size, source: 'openfoodfacts' };
         }
       }
       return null;
@@ -107,7 +113,9 @@ export async function lookupProductBarcode(barcode) {
         if (json.status === 1 && json.product) {
           const name = json.product.product_name_es || json.product.product_name || '';
           const brand = json.product.brands || '';
-          if (name) return { name, brand, source: 'openproductsfacts' };
+          const size = json.product.quantity
+            || (json.product.product_quantity ? `${json.product.product_quantity} ${json.product.product_quantity_unit || 'g'}` : '');
+          if (name) return { name, brand, size, source: 'openproductsfacts' };
         }
       }
       return null;
@@ -123,7 +131,9 @@ export async function lookupProductBarcode(barcode) {
         if (json.status === 1 && json.product) {
           const name = json.product.product_name_es || json.product.product_name || '';
           const brand = json.product.brands || '';
-          if (name) return { name, brand, source: 'openbeautyfacts' };
+          const size = json.product.quantity
+            || (json.product.product_quantity ? `${json.product.product_quantity} ${json.product.product_quantity_unit || 'g'}` : '');
+          if (name) return { name, brand, size, source: 'openbeautyfacts' };
         }
       }
       return null;
@@ -138,7 +148,7 @@ export async function lookupProductBarcode(barcode) {
           const item = json.items[0];
           const name = item.title || '';
           const brand = item.brand || '';
-          if (name) return { name, brand, source: 'upcitemdb' };
+          if (name) return { name, brand, size: [item.size, item.weight].filter(Boolean).join(' '), source: 'upcitemdb' };
         }
       }
       return null;
@@ -147,18 +157,22 @@ export async function lookupProductBarcode(barcode) {
 
   const results = await Promise.allSettled(promises);
 
-  // Seleccionar el primer resultado exitoso que tenga nombre
-  for (const r of results) {
-    if (r.status === 'fulfilled' && r.value && r.value.name) {
-      return {
-        name: r.value.name.trim(),
-        brand: (r.value.brand || '').trim(),
-        isSaved: false
-      };
-    }
-  }
+  const found = results
+    .filter((r) => r.status === 'fulfilled' && r.value && r.value.name)
+    .map((r) => r.value);
+  if (found.length === 0) return { name: '', brand: '', size: '', isSaved: false };
 
-  return { name: '', brand: '', isSaved: false };
+  // Nombre y marca de la primera fuente (en orden de confianza). El tamaño (36 g, 1 L…)
+  // se toma de cualquier fuente que lo traiga: en su campo de cantidad o dentro de su nombre.
+  const primary = found[0];
+  const sizeHints = found.flatMap((f) => [f.size, f.name]);
+  const name = nameWithSize(primary.name.trim(), ...sizeHints);
+  return {
+    name,
+    brand: (primary.brand || found.find((f) => f.brand)?.brand || '').trim(),
+    size: formatSize(name),
+    isSaved: false
+  };
 }
 
 export default lookupProductBarcode;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, memo, useRef } from 'react';
 import { 
   View, 
   Text, 
@@ -17,79 +17,72 @@ import {
 import { doc, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { db } from '../config/firebaseConfig';
 import { Ionicons } from '@expo/vector-icons';
+import ScannerModal from '../components/ScannerModal';
 import { Notifications } from '../utils/notifications';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useCameraPermissions } from 'expo-camera';
 import { subscribeToCollection, getCachedData, preprocessItem } from '../utils/inventoryCache';
 import { lookupProductBarcode } from '../services/productLookupService';
 
+import { COLORS, RADIUS, SHADOWS } from '../theme/theme';
 const { width, height } = Dimensions.get('window');
 
 // -------------------------------------------------------------
 // Componente Memoizado de Tarjeta del Inventario Actual
 // -------------------------------------------------------------
 const InventoryCard = memo(({ item, accentColor, onEdit, onDelete, todayTime }) => {
-  let expStatus = { label: 'Sin vencimiento', color: '#64748b', isExpired: false };
+  let expStatus = { label: 'Sin vencimiento', color: COLORS.textMuted, isExpired: false };
   
   if (item.expirationDate && item._expTime && item._expTime !== Infinity) {
     const diffDays = Math.round((item._expTime - todayTime) / 86400000);
     if (diffDays < 0) {
-      expStatus = { label: `Vencido (${Math.abs(diffDays)}d)`, color: '#f43f5e', isExpired: true };
+      expStatus = { label: `Vencido (${Math.abs(diffDays)}d)`, color: COLORS.danger, isExpired: true };
     } else if (diffDays <= 30) {
-      expStatus = { label: `Vence en ${diffDays}d`, color: '#f59e0b', isExpired: false };
+      expStatus = { label: `Vence en ${diffDays}d`, color: COLORS.warning, isExpired: false };
     } else if (diffDays <= 90) {
-      expStatus = { label: `Vence en ${diffDays}d`, color: '#38bdf8', isExpired: false };
+      expStatus = { label: `Vence en ${diffDays}d`, color: COLORS.info, isExpired: false };
     } else {
-      expStatus = { label: `Vence: ${item.expirationDate}`, color: '#10b981', isExpired: false };
+      expStatus = { label: `Vence: ${item.expirationDate}`, color: COLORS.success, isExpired: false };
     }
   }
 
-  return (
-    <TouchableOpacity 
-      style={[styles.itemCard, { borderLeftWidth: 4, borderLeftColor: expStatus.isExpired ? '#f43f5e' : accentColor }]} 
-      onPress={() => onEdit(item)} 
-      activeOpacity={0.85}
-    >
-      <View style={[styles.iconContainer, { backgroundColor: accentColor + '18', borderColor: accentColor + '30', borderWidth: 1 }]}>
-        <Ionicons name="cube-outline" size={22} color={accentColor} />
-      </View>
-      
-      <View style={styles.itemInfo}>
-        <Text style={styles.itemName}>{item.name}</Text>
-        {item.brand ? <Text style={styles.itemBrand} numberOfLines={1}>{item.brand}</Text> : null}
-        
-        <View style={styles.metaRow}>
-          <View style={styles.qtyBadge}>
-            <Text style={styles.qtyText}>Cant: {item.quantity}</Text>
-          </View>
+  const soft = expStatus.isExpired ? COLORS.dangerSoft : (accentColor === COLORS.warning ? COLORS.campoSoft : COLORS.casaSoft);
+  const pillBg =
+    expStatus.color === COLORS.danger ? COLORS.dangerSoft
+    : expStatus.color === COLORS.warning ? COLORS.warningSoft
+    : expStatus.color === COLORS.info ? COLORS.infoSoft
+    : expStatus.color === COLORS.success ? COLORS.successSoft
+    : COLORS.bgAlt;
+  const pillText = expStatus.color === COLORS.warning ? COLORS.warningText : expStatus.color;
 
-          {item.expirationDate ? (
-            <View style={[styles.expBadge, { backgroundColor: expStatus.color + '18', borderColor: expStatus.color + '55' }]}>
-              <Ionicons 
-                name={expStatus.isExpired ? "alert-circle" : "calendar-outline"} 
-                size={13} 
-                color={expStatus.color} 
-                style={{ marginRight: 4 }} 
-              />
-              <Text style={[styles.expBadgeText, { color: expStatus.color }]}>
-                {expStatus.label}
-              </Text>
-            </View>
-          ) : (
-            <View style={[styles.expBadge, { backgroundColor: 'rgba(100, 116, 139, 0.12)', borderColor: 'rgba(100, 116, 139, 0.25)' }]}>
-              <Text style={[styles.expBadgeText, { color: '#94a3b8' }]}>Sin fecha</Text>
-            </View>
-          )}
+  return (
+    <TouchableOpacity style={[styles.invCard, expStatus.isExpired && styles.invCardExpired]} onPress={() => onEdit(item)} activeOpacity={0.9}>
+      <View style={[styles.invIcon, { backgroundColor: soft }]}>
+        <Ionicons name={expStatus.isExpired ? 'alert' : 'cube'} size={20} color={expStatus.isExpired ? COLORS.danger : accentColor} />
+      </View>
+
+      <View style={{ flex: 1 }}>
+        <Text style={styles.invName} numberOfLines={2}>{item.name}</Text>
+        {item.brand ? <Text style={styles.invBrand} numberOfLines={1}>{item.brand}</Text> : null}
+        <View style={styles.invMeta}>
+          <View style={styles.invQty}>
+            <Text style={styles.invQtyText}>× {item.quantity}</Text>
+          </View>
+          <View style={[styles.invPill, { backgroundColor: pillBg }]}>
+            <Ionicons
+              name={expStatus.isExpired ? 'alert-circle' : item.expirationDate ? 'calendar-outline' : 'remove-circle-outline'}
+              size={12}
+              color={item.expirationDate ? pillText : COLORS.textMuted}
+            />
+            <Text style={[styles.invPillText, { color: item.expirationDate ? pillText : COLORS.textMuted }]}>
+              {item.expirationDate ? expStatus.label : 'Sin fecha'}
+            </Text>
+          </View>
         </View>
       </View>
 
-      <View style={styles.actions}>
-        <TouchableOpacity onPress={() => onEdit(item)} style={styles.editBtn}>
-          <Ionicons name="pencil" size={17} color={accentColor} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => onDelete(item)} style={styles.deleteBtn}>
-          <Ionicons name="trash" size={17} color="#f43f5e" />
-        </TouchableOpacity>
-      </View>
+      <TouchableOpacity onPress={() => onDelete(item)} style={styles.invDelete} hitSlop={6} accessibilityLabel="Eliminar">
+        <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
+      </TouchableOpacity>
     </TouchableOpacity>
   );
 });
@@ -105,7 +98,7 @@ const CatalogCard = memo(({ item, accentColor, onSelect }) => {
       activeOpacity={0.8}
     >
       <View style={styles.catalogItemIcon}>
-        <Ionicons name="pricetag-outline" size={20} color="#00e5ff" />
+        <Ionicons name="pricetag-outline" size={20} color={COLORS.primary} />
       </View>
       <View style={styles.catalogItemTextContainer}>
         <Text style={styles.catalogItemName}>{item.name}</Text>
@@ -124,7 +117,7 @@ const CatalogCard = memo(({ item, accentColor, onSelect }) => {
 export default function LocationInventoryScreen({ route }) {
   const { location } = route.params; // 'casa' or 'campo'
   const collectionName = `inventory_${location}`;
-  const accentColor = location === 'casa' ? '#10b981' : '#f59e0b';
+  const accentColor = location === 'casa' ? COLORS.success : COLORS.warning;
   const locationTitle = location === 'casa' ? 'Casa' : 'Campo';
 
   // Inicio instantáneo con datos cacheados si existen
@@ -298,8 +291,16 @@ export default function LocationInventoryScreen({ route }) {
   }, [permission, requestPermission]);
 
   // Manejador de código escaneado con búsqueda en múltiples tiendas y catálogos
+  // Bloqueo síncrono: la cámara dispara onBarcodeScanned varias veces por segundo
+  // y el estado 'scanning' no alcanza a actualizarse entre llamadas.
+  const scanLockRef = useRef(false);
+  useEffect(() => {
+    if (scanning) scanLockRef.current = false;
+  }, [scanning]);
+
   const handleBarcodeScanned = useCallback(async ({ data }) => {
-    if (!data || !scanning) return;
+    if (!data || scanLockRef.current) return;
+    scanLockRef.current = true;
     setScanning(false);
     const cleanCode = String(data).trim();
     setBarcodeId(cleanCode);
@@ -575,7 +576,7 @@ export default function LocationInventoryScreen({ route }) {
       style={[
         styles.customButton, 
         outlined ? styles.outlinedButton : { backgroundColor: color || accentColor },
-        outlined && { borderColor: color || '#f43f5e' }
+        outlined && { borderColor: color || COLORS.danger }
       ]} 
       onPress={onPress}
       activeOpacity={0.8}
@@ -584,11 +585,11 @@ export default function LocationInventoryScreen({ route }) {
         <Ionicons 
           name={icon} 
           size={20} 
-          color={outlined ? (color || '#f43f5e') : (textColor || '#fff')} 
+          color={outlined ? (color || COLORS.danger) : (textColor || COLORS.onPrimary)} 
           style={{ marginRight: 8 }} 
         />
       )}
-      <Text style={[styles.customButtonText, outlined ? { color: color || '#f43f5e' } : { color: textColor || '#fff' }]}>
+      <Text style={[styles.customButtonText, outlined ? { color: color || COLORS.danger } : { color: textColor || COLORS.onPrimary }]}>
         {title}
       </Text>
     </TouchableOpacity>
@@ -602,49 +603,14 @@ export default function LocationInventoryScreen({ route }) {
     <View style={styles.container}>
       
       {/* 1. Modal de Cámara para Escaneo Profesional con Retícula */}
-      <Modal
+      <ScannerModal
         visible={scanning}
-        animationType="slide"
-        onRequestClose={() => {
+        onClose={() => {
           setScanning(false);
           setTimeout(() => setModalVisible(true), 150);
         }}
-      >
-        <View style={styles.cameraModal}>
-          <CameraView
-            style={StyleSheet.absoluteFill}
-            facing="back"
-            barcodeScannerSettings={{
-              barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'qr']
-            }}
-            onBarcodeScanned={handleBarcodeScanned}
-          />
-
-          <View style={styles.reticleContainer}>
-            <View style={styles.reticleBox}>
-              <View style={[styles.reticleCorner, styles.topLeft]} />
-              <View style={[styles.reticleCorner, styles.topRight]} />
-              <View style={[styles.reticleCorner, styles.bottomLeft]} />
-              <View style={[styles.reticleCorner, styles.bottomRight]} />
-              <View style={styles.reticleLaser} />
-            </View>
-            <Text style={styles.reticleHint}>Enfoca el código de barras en el marco</Text>
-          </View>
-
-          <View style={styles.cameraControls}>
-            <TouchableOpacity
-              style={styles.cancelScanBtn}
-              onPress={() => {
-                setScanning(false);
-                setTimeout(() => setModalVisible(true), 150);
-              }}
-            >
-              <Ionicons name="close-circle" size={22} color="#fff" style={{ marginRight: 6 }} />
-              <Text style={styles.cancelScanText}>Cancelar Escaneo</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+        onBarcodeScanned={handleBarcodeScanned}
+      />
 
       {/* 2. Cabecera y Resumen de Estado de la Ubicación */}
       <View style={styles.header}>
@@ -663,15 +629,15 @@ export default function LocationInventoryScreen({ route }) {
           </View>
           <View style={styles.statPillsRow}>
             {statusCounts.expiring > 0 && (
-              <View style={[styles.statPill, { backgroundColor: 'rgba(245, 158, 11, 0.15)', borderColor: 'rgba(245, 158, 11, 0.3)' }]}>
-                <Ionicons name="time" size={11} color="#f59e0b" style={{ marginRight: 4 }} />
-                <Text style={[styles.statPillText, { color: '#fbbf24' }]}>{statusCounts.expiring} por vencer</Text>
+              <View style={[styles.statPill, { backgroundColor: 'rgba(199, 134, 27, 0.15)', borderColor: 'rgba(199, 134, 27, 0.3)' }]}>
+                <Ionicons name="time" size={11} color={COLORS.warning} style={{ marginRight: 4 }} />
+                <Text style={[styles.statPillText, { color: COLORS.warningText }]}>{statusCounts.expiring} por vencer</Text>
               </View>
             )}
             {statusCounts.expired > 0 && (
-              <View style={[styles.statPill, { backgroundColor: 'rgba(244, 63, 94, 0.15)', borderColor: 'rgba(244, 63, 94, 0.3)' }]}>
-                <Ionicons name="alert-circle" size={11} color="#f43f5e" style={{ marginRight: 4 }} />
-                <Text style={[styles.statPillText, { color: '#f43f5e' }]}>{statusCounts.expired} vencidos</Text>
+              <View style={[styles.statPill, { backgroundColor: 'rgba(214, 69, 50, 0.15)', borderColor: 'rgba(214, 69, 50, 0.3)' }]}>
+                <Ionicons name="alert-circle" size={11} color={COLORS.danger} style={{ marginRight: 4 }} />
+                <Text style={[styles.statPillText, { color: COLORS.danger }]}>{statusCounts.expired} vencidos</Text>
               </View>
             )}
           </View>
@@ -679,17 +645,17 @@ export default function LocationInventoryScreen({ route }) {
 
         {/* Buscador */}
         <View style={styles.searchContainer}>
-          <Ionicons name="search" size={18} color="#64748b" style={{ marginRight: 8 }} />
+          <Ionicons name="search" size={18} color={COLORS.textMuted} style={{ marginRight: 8 }} />
           <TextInput 
             style={styles.searchInput} 
             placeholder={`Buscar en ${locationTitle}...`} 
-            placeholderTextColor="#64748b"
+            placeholderTextColor={COLORS.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="close-circle" size={18} color="#64748b" />
+              <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
         </View>
@@ -706,21 +672,21 @@ export default function LocationInventoryScreen({ route }) {
           </TouchableOpacity>
 
           <TouchableOpacity 
-            style={[styles.filterChip, filterStatus === 'expiring' && [styles.filterChipActive, { borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.18)' }]]}
+            style={[styles.filterChip, filterStatus === 'expiring' && [styles.filterChipActive, { borderColor: COLORS.warning, backgroundColor: 'rgba(199, 134, 27, 0.18)' }]]}
             onPress={() => setFilterStatus('expiring')}
           >
-            <Ionicons name="time-outline" size={13} color={filterStatus === 'expiring' ? '#fbbf24' : '#94a3b8'} style={{ marginRight: 4 }} />
-            <Text style={[styles.filterChipText, filterStatus === 'expiring' && { color: '#fbbf24', fontWeight: '800' }]}>
+            <Ionicons name="time-outline" size={13} color={filterStatus === 'expiring' ? COLORS.warningText : COLORS.textSecondary} style={{ marginRight: 4 }} />
+            <Text style={[styles.filterChipText, filterStatus === 'expiring' && { color: COLORS.warningText, fontWeight: '800' }]}>
               Por vencer ({statusCounts.expiring})
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity 
-            style={[styles.filterChip, filterStatus === 'expired' && [styles.filterChipActive, { borderColor: '#f43f5e', backgroundColor: 'rgba(244, 63, 94, 0.18)' }]]}
+            style={[styles.filterChip, filterStatus === 'expired' && [styles.filterChipActive, { borderColor: COLORS.danger, backgroundColor: 'rgba(214, 69, 50, 0.18)' }]]}
             onPress={() => setFilterStatus('expired')}
           >
-            <Ionicons name="alert-circle-outline" size={13} color={filterStatus === 'expired' ? '#f43f5e' : '#94a3b8'} style={{ marginRight: 4 }} />
-            <Text style={[styles.filterChipText, filterStatus === 'expired' && { color: '#f43f5e', fontWeight: '800' }]}>
+            <Ionicons name="alert-circle-outline" size={13} color={filterStatus === 'expired' ? COLORS.danger : COLORS.textSecondary} style={{ marginRight: 4 }} />
+            <Text style={[styles.filterChipText, filterStatus === 'expired' && { color: COLORS.danger, fontWeight: '800' }]}>
               Vencidos ({statusCounts.expired})
             </Text>
           </TouchableOpacity>
@@ -731,7 +697,7 @@ export default function LocationInventoryScreen({ route }) {
           onPress={openAddFlow} 
           icon="add-circle" 
           color={accentColor}
-          textColor={location === 'casa' ? '#ffffff' : '#000000'}
+          textColor={COLORS.onPrimary}
         />
       </View>
       
@@ -747,7 +713,7 @@ export default function LocationInventoryScreen({ route }) {
         removeClippedSubviews={Platform.OS === 'android'}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <Ionicons name={location === 'casa' ? 'home-outline' : 'leaf-outline'} size={60} color="#475569" />
+            <Ionicons name={location === 'casa' ? 'home-outline' : 'leaf-outline'} size={60} color={COLORS.textMuted} />
             <Text style={styles.emptyText}>
               {searchQuery ? `No se encontraron productos con "${searchQuery}".` : `El inventario de ${locationTitle} está vacío.`}
             </Text>
@@ -785,23 +751,23 @@ export default function LocationInventoryScreen({ route }) {
                     onPress={() => setModalVisible(false)}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
-                    <Ionicons name="close" size={24} color="#94a3b8" />
+                    <Ionicons name="close" size={24} color={COLORS.textSecondary} />
                   </TouchableOpacity>
                 </View>
 
                 {/* Buscador de productos del inventario */}
                 <View style={styles.catalogSearchBox}>
-                  <Ionicons name="search" size={18} color="#64748b" style={{ marginRight: 8 }} />
+                  <Ionicons name="search" size={18} color={COLORS.textMuted} style={{ marginRight: 8 }} />
                   <TextInput
                     style={styles.catalogSearchInput}
                     placeholder="Buscar por nombre o marca..."
-                    placeholderTextColor="#64748b"
+                    placeholderTextColor={COLORS.textMuted}
                     value={catalogSearchQuery}
                     onChangeText={setCatalogSearchQuery}
                   />
                   {catalogSearchQuery.length > 0 && (
                     <TouchableOpacity onPress={() => setCatalogSearchQuery('')}>
-                      <Ionicons name="close-circle" size={18} color="#64748b" />
+                      <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -813,7 +779,7 @@ export default function LocationInventoryScreen({ route }) {
                     onPress={startScanning}
                     activeOpacity={0.8}
                   >
-                    <Ionicons name="barcode-outline" size={18} color="#00e5ff" style={{ marginRight: 6 }} />
+                    <Ionicons name="barcode-outline" size={18} color={COLORS.primary} style={{ marginRight: 6 }} />
                     <Text style={styles.quickOptionScanText}>Escanear Código</Text>
                   </TouchableOpacity>
 
@@ -822,7 +788,7 @@ export default function LocationInventoryScreen({ route }) {
                     onPress={handleOpenManualForm}
                     activeOpacity={0.8}
                   >
-                    <Ionicons name="create-outline" size={18} color="#94a3b8" style={{ marginRight: 6 }} />
+                    <Ionicons name="create-outline" size={18} color={COLORS.textSecondary} style={{ marginRight: 6 }} />
                     <Text style={styles.quickOptionManualText}>Crear No Listado</Text>
                   </TouchableOpacity>
                 </View>
@@ -839,7 +805,7 @@ export default function LocationInventoryScreen({ route }) {
                   removeClippedSubviews={Platform.OS === 'android'}
                   ListEmptyComponent={
                     <View style={styles.emptyCatalogContainer}>
-                      <Ionicons name="cube-outline" size={44} color="#475569" style={{ marginBottom: 10 }} />
+                      <Ionicons name="cube-outline" size={44} color={COLORS.textMuted} style={{ marginBottom: 10 }} />
                       <Text style={styles.emptyCatalogTitle}>
                         {catalogSearchQuery ? `No encontramos "${catalogSearchQuery}"` : 'No hay productos en el catálogo'}
                       </Text>
@@ -850,8 +816,8 @@ export default function LocationInventoryScreen({ route }) {
                         style={[styles.createDirectBtn, { backgroundColor: accentColor }]}
                         onPress={handleOpenManualForm}
                       >
-                        <Ionicons name="add-circle-outline" size={18} color={location === 'casa' ? '#fff' : '#000'} style={{ marginRight: 6 }} />
-                        <Text style={[styles.createDirectBtnText, { color: location === 'casa' ? '#fff' : '#000' }]}>
+                        <Ionicons name="add-circle-outline" size={18} color={COLORS.onPrimary} style={{ marginRight: 6 }} />
+                        <Text style={[styles.createDirectBtnText, { color: COLORS.onPrimary }]}>
                           {catalogSearchQuery ? `Crear "${catalogSearchQuery}"` : 'Crear Producto'}
                         </Text>
                       </TouchableOpacity>
@@ -886,7 +852,7 @@ export default function LocationInventoryScreen({ route }) {
                     onPress={() => setModalVisible(false)}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
-                    <Ionicons name="close" size={22} color="#94a3b8" />
+                    <Ionicons name="close" size={22} color={COLORS.textSecondary} />
                   </TouchableOpacity>
                 </View>
 
@@ -903,7 +869,7 @@ export default function LocationInventoryScreen({ route }) {
                     value={name}
                     onChangeText={setName}
                     placeholder="Nombre del producto (ej. Leche Entera)"
-                    placeholderTextColor="#64748b"
+                    placeholderTextColor={COLORS.textMuted}
                   />
 
                   {/* Campo Marca */}
@@ -913,7 +879,7 @@ export default function LocationInventoryScreen({ route }) {
                     value={brand}
                     onChangeText={setBrand}
                     placeholder="Marca (ej. Colun, Soprole, Nestlé...)"
-                    placeholderTextColor="#64748b"
+                    placeholderTextColor={COLORS.textMuted}
                   />
 
                   {/* Campo Código de Barras (Opcional) */}
@@ -921,7 +887,7 @@ export default function LocationInventoryScreen({ route }) {
                     <View style={{ flex: 1, marginRight: 8 }}>
                       <TextInput 
                         style={[styles.input, { marginBottom: 0 }]} 
-                        placeholderTextColor="#64748b" 
+                        placeholderTextColor={COLORS.textMuted} 
                         placeholder="Código de barras (opcional)" 
                         value={barcodeId} 
                         onChangeText={setBarcodeId} 
@@ -932,7 +898,7 @@ export default function LocationInventoryScreen({ route }) {
                       onPress={startScanning}
                       activeOpacity={0.8}
                     >
-                      <Ionicons name="barcode" size={20} color="#00e5ff" />
+                      <Ionicons name="barcode" size={20} color={COLORS.primary} />
                     </TouchableOpacity>
                   </View>
 
@@ -944,12 +910,12 @@ export default function LocationInventoryScreen({ route }) {
                       onPress={() => changeQuantity(-1)}
                       activeOpacity={0.7}
                     >
-                      <Ionicons name="remove" size={20} color="#ffffff" />
+                      <Ionicons name="remove" size={20} color={COLORS.text} />
                     </TouchableOpacity>
 
                     <TextInput 
                       style={styles.stepperInput} 
-                      placeholderTextColor="#64748b" 
+                      placeholderTextColor={COLORS.textMuted} 
                       value={quantity} 
                       onChangeText={setQuantity} 
                       keyboardType="numeric" 
@@ -960,7 +926,7 @@ export default function LocationInventoryScreen({ route }) {
                       onPress={() => changeQuantity(1)}
                       activeOpacity={0.7}
                     >
-                      <Ionicons name="add" size={20} color="#ffffff" />
+                      <Ionicons name="add" size={20} color={COLORS.text} />
                     </TouchableOpacity>
                   </View>
 
@@ -974,7 +940,7 @@ export default function LocationInventoryScreen({ route }) {
                     <Ionicons name="calendar-outline" size={20} color={accentColor} style={{ marginRight: 10 }} />
                     <TextInput 
                       style={styles.dateInput} 
-                      placeholderTextColor="#64748b" 
+                      placeholderTextColor={COLORS.textMuted} 
                       placeholder="DD-MM-AAAA (ej. 25-12-2025)" 
                       value={expirationDate} 
                       onChangeText={(text) => {
@@ -993,7 +959,7 @@ export default function LocationInventoryScreen({ route }) {
                     />
                     {expirationDate.length > 0 && (
                       <TouchableOpacity onPress={() => setExpirationDate('')}>
-                        <Ionicons name="close-circle" size={18} color="#64748b" />
+                        <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
                       </TouchableOpacity>
                     )}
                   </View>
@@ -1017,7 +983,7 @@ export default function LocationInventoryScreen({ route }) {
 
                   {/* Alertas Automáticas */}
                   <View style={styles.notifNoticeBox}>
-                    <Ionicons name="notifications-outline" size={18} color="#38bdf8" style={{ marginRight: 8 }} />
+                    <Ionicons name="notifications-outline" size={18} color={COLORS.info} style={{ marginRight: 8 }} />
                     <Text style={styles.notifNoticeText}>
                       Te avisaremos automáticamente 90, 60 y 30 días antes del vencimiento.
                     </Text>
@@ -1028,7 +994,7 @@ export default function LocationInventoryScreen({ route }) {
                     <View style={{ flex: 1, marginRight: 10 }}>
                       <CustomButton 
                         title="Cancelar" 
-                        color="#f43f5e" 
+                        color={COLORS.danger} 
                         outlined 
                         onPress={() => setModalVisible(false)} 
                       />
@@ -1037,7 +1003,7 @@ export default function LocationInventoryScreen({ route }) {
                       <CustomButton 
                         title="Guardar" 
                         color={accentColor} 
-                        textColor={location === 'casa' ? '#ffffff' : '#000000'}
+                        textColor={COLORS.onPrimary}
                         onPress={saveItem} 
                       />
                     </View>
@@ -1056,8 +1022,8 @@ export default function LocationInventoryScreen({ route }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0a0f1d' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0a0f1d' },
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.bg },
   
   header: { padding: 16, paddingBottom: 10 },
   locationBanner: {
@@ -1065,11 +1031,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
-    backgroundColor: '#0f172a',
+    backgroundColor: COLORS.surface,
     padding: 12,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#1e293b'
+    borderColor: COLORS.border
   },
   locationBannerLeft: {
     flex: 1,
@@ -1092,7 +1058,7 @@ const styles = StyleSheet.create({
   },
   locationSubtitle: {
     fontSize: 12,
-    color: '#94a3b8',
+    color: COLORS.textSecondary,
     fontWeight: '500',
   },
   statPillsRow: {
@@ -1123,29 +1089,29 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 10,
-    backgroundColor: '#0f172a',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: COLORS.border,
   },
   filterChipActive: {
     // Definido dinámicamente según acento
   },
   filterChipText: {
     fontSize: 12,
-    color: '#94a3b8',
+    color: COLORS.textSecondary,
     fontWeight: '600',
   },
   searchContainer: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    backgroundColor: '#0f172a', 
+    backgroundColor: COLORS.surface, 
     borderRadius: 14, 
     paddingHorizontal: 14, 
     marginBottom: 10, 
     borderWidth: 1, 
-    borderColor: '#1e293b' 
+    borderColor: COLORS.border 
   },
-  searchInput: { flex: 1, paddingVertical: 11, fontSize: 14.5, color: '#ffffff' },
+  searchInput: { flex: 1, paddingVertical: 11, fontSize: 14.5, color: COLORS.text },
 
   customButton: { 
     flexDirection: 'row', 
@@ -1153,7 +1119,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', 
     paddingVertical: 14, 
     borderRadius: 14,
-    shadowColor: '#000',
+    shadowColor: '#3B2F1E',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
@@ -1166,7 +1132,7 @@ const styles = StyleSheet.create({
   
   // Empty State
   emptyContainer: { alignItems: 'center', justifyContent: 'center', marginTop: 60, paddingHorizontal: 20 },
-  emptyText: { textAlign: 'center', marginTop: 14, color: '#64748b', fontSize: 15, lineHeight: 22 },
+  emptyText: { textAlign: 'center', marginTop: 14, color: COLORS.textMuted, fontSize: 15, lineHeight: 22 },
   emptyActionBtn: { 
     flexDirection: 'row', 
     alignItems: 'center', 
@@ -1180,14 +1146,14 @@ const styles = StyleSheet.create({
 
   // Tarjetas del inventario
   itemCard: { 
-    backgroundColor: '#111827', 
+    backgroundColor: COLORS.surface, 
     padding: 16, 
     borderRadius: 16, 
     marginBottom: 12, 
     flexDirection: 'row', 
     alignItems: 'center', 
     borderWidth: 1, 
-    borderColor: '#1e293b' 
+    borderColor: COLORS.border 
   },
   iconContainer: { 
     width: 44, 
@@ -1198,17 +1164,17 @@ const styles = StyleSheet.create({
     marginRight: 14 
   },
   itemInfo: { flex: 1 },
-  itemName: { fontSize: 16, fontWeight: '700', color: '#ffffff', marginBottom: 2 },
-  itemBrand: { fontSize: 13, color: '#94a3b8', marginBottom: 6 },
+  itemName: { fontSize: 16, fontWeight: '700', color: COLORS.text, marginBottom: 2 },
+  itemBrand: { fontSize: 13, color: COLORS.textSecondary, marginBottom: 6 },
   
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   qtyBadge: { 
-    backgroundColor: '#1e293b', 
+    backgroundColor: COLORS.border, 
     paddingHorizontal: 8, 
     paddingVertical: 3, 
     borderRadius: 8 
   },
-  qtyText: { fontSize: 12, fontWeight: '700', color: '#e2e8f0' },
+  qtyText: { fontSize: 12, fontWeight: '700', color: COLORS.text },
   
   expBadge: { 
     flexDirection: 'row', 
@@ -1223,28 +1189,28 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', marginLeft: 8 },
   editBtn: { 
     padding: 8, 
-    backgroundColor: 'rgba(255, 255, 255, 0.06)', 
+    backgroundColor: 'rgba(27, 26, 23, 0.04)', 
     borderRadius: 10, 
     marginRight: 6 
   },
   deleteBtn: { 
     padding: 8, 
-    backgroundColor: 'rgba(244, 63, 94, 0.15)', 
+    backgroundColor: 'rgba(214, 69, 50, 0.15)', 
     borderRadius: 10 
   },
 
   // Modal Unificado
   modalOverlay: { 
     flex: 1, 
-    backgroundColor: 'rgba(0, 0, 0, 0.8)', 
+    backgroundColor: 'rgba(27, 26, 23, 0.45)', 
     justifyContent: 'flex-end' 
   },
   modalContent: { 
-    backgroundColor: '#0f172a', 
+    backgroundColor: COLORS.surface, 
     borderTopLeftRadius: 24, 
     borderTopRightRadius: 24, 
     borderWidth: 1, 
-    borderColor: '#1e293b', 
+    borderColor: COLORS.border, 
     padding: 20, 
     maxHeight: height * 0.9 
   },
@@ -1256,21 +1222,21 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start', 
     marginBottom: 16 
   },
-  catalogTitle: { fontSize: 20, fontWeight: '800', color: '#ffffff' },
-  catalogSubtitle: { fontSize: 13, color: '#94a3b8', marginTop: 2 },
+  catalogTitle: { fontSize: 20, fontWeight: '800', color: COLORS.text },
+  catalogSubtitle: { fontSize: 13, color: COLORS.textSecondary, marginTop: 2 },
   closeModalBtn: { padding: 4 },
 
   catalogSearchBox: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    backgroundColor: '#111827', 
+    backgroundColor: COLORS.surface, 
     borderRadius: 12, 
     paddingHorizontal: 12, 
     marginBottom: 12, 
     borderWidth: 1, 
-    borderColor: '#334155' 
+    borderColor: COLORS.borderStrong 
   },
-  catalogSearchInput: { flex: 1, paddingVertical: 10, fontSize: 14, color: '#ffffff' },
+  catalogSearchInput: { flex: 1, paddingVertical: 10, fontSize: 14, color: COLORS.text },
 
   quickOptionsRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   quickOptionScanBtn: { 
@@ -1278,49 +1244,49 @@ const styles = StyleSheet.create({
     flexDirection: 'row', 
     alignItems: 'center', 
     justifyContent: 'center', 
-    backgroundColor: 'rgba(0, 229, 255, 0.12)', 
+    backgroundColor: 'rgba(30, 122, 79, 0.12)', 
     borderWidth: 1, 
-    borderColor: 'rgba(0, 229, 255, 0.4)', 
+    borderColor: 'rgba(30, 122, 79, 0.4)', 
     borderRadius: 12, 
     paddingVertical: 10 
   },
-  quickOptionScanText: { color: '#00e5ff', fontSize: 13, fontWeight: '700' },
+  quickOptionScanText: { color: COLORS.primary, fontSize: 13, fontWeight: '700' },
 
   quickOptionManualBtn: { 
     flex: 1, 
     flexDirection: 'row', 
     alignItems: 'center', 
     justifyContent: 'center', 
-    backgroundColor: '#111827', 
+    backgroundColor: COLORS.surface, 
     borderWidth: 1, 
-    borderColor: '#334155', 
+    borderColor: COLORS.borderStrong, 
     borderRadius: 12, 
     paddingVertical: 10 
   },
-  quickOptionManualText: { color: '#e2e8f0', fontSize: 13, fontWeight: '600' },
+  quickOptionManualText: { color: COLORS.text, fontSize: 13, fontWeight: '600' },
 
   catalogItemCard: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    backgroundColor: '#111827', 
+    backgroundColor: COLORS.surface, 
     padding: 14, 
     borderRadius: 14, 
     marginBottom: 10, 
     borderWidth: 1, 
-    borderColor: '#1e293b' 
+    borderColor: COLORS.border 
   },
   catalogItemIcon: { 
     width: 38, 
     height: 38, 
     borderRadius: 19, 
-    backgroundColor: 'rgba(0, 229, 255, 0.12)', 
+    backgroundColor: 'rgba(30, 122, 79, 0.12)', 
     alignItems: 'center', 
     justifyContent: 'center', 
     marginRight: 12 
   },
   catalogItemTextContainer: { flex: 1 },
-  catalogItemName: { fontSize: 15, fontWeight: '700', color: '#ffffff' },
-  catalogItemMeta: { fontSize: 13, color: '#94a3b8', marginTop: 2 },
+  catalogItemName: { fontSize: 15, fontWeight: '700', color: COLORS.text },
+  catalogItemMeta: { fontSize: 13, color: COLORS.textSecondary, marginTop: 2 },
   
   selectBadge: { 
     flexDirection: 'row', 
@@ -1329,13 +1295,13 @@ const styles = StyleSheet.create({
     paddingVertical: 6, 
     borderRadius: 10, 
     borderWidth: 1, 
-    backgroundColor: 'rgba(255, 255, 255, 0.04)' 
+    backgroundColor: 'rgba(27, 26, 23, 0.04)' 
   },
   selectBadgeText: { fontSize: 13, fontWeight: '700' },
 
   emptyCatalogContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, paddingHorizontal: 16 },
-  emptyCatalogTitle: { fontSize: 16, fontWeight: '700', color: '#f8fafc', textAlign: 'center', marginBottom: 6 },
-  emptyCatalogSubtitle: { fontSize: 13, color: '#64748b', textAlign: 'center', marginBottom: 16, lineHeight: 18 },
+  emptyCatalogTitle: { fontSize: 16, fontWeight: '700', color: COLORS.text, textAlign: 'center', marginBottom: 6 },
+  emptyCatalogSubtitle: { fontSize: 13, color: COLORS.textMuted, textAlign: 'center', marginBottom: 16, lineHeight: 18 },
   createDirectBtn: { 
     flexDirection: 'row', 
     alignItems: 'center', 
@@ -1347,14 +1313,14 @@ const styles = StyleSheet.create({
 
   // Header Formulario
   modalTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
-  modalTitle: { fontSize: 20, fontWeight: '800', color: '#ffffff' },
-  modalSub: { fontSize: 13, color: '#94a3b8', marginTop: 2 },
+  modalTitle: { fontSize: 20, fontWeight: '800', color: COLORS.text },
+  modalSub: { fontSize: 13, color: COLORS.textSecondary, marginTop: 2 },
   backToCatalogBtn: { marginRight: 10, padding: 4 },
 
   selectedProductCard: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    backgroundColor: '#111827', 
+    backgroundColor: COLORS.surface, 
     padding: 12, 
     borderRadius: 14, 
     borderWidth: 1, 
@@ -1368,46 +1334,46 @@ const styles = StyleSheet.create({
     justifyContent: 'center', 
     marginRight: 12 
   },
-  selectedProductLabel: { fontSize: 11, color: '#94a3b8', fontWeight: '600', textTransform: 'uppercase' },
-  selectedProductNameInput: { fontSize: 15, fontWeight: '700', color: '#ffffff', paddingVertical: 2 },
-  selectedProductBrand: { fontSize: 12, color: '#64748b' },
+  selectedProductLabel: { fontSize: 11, color: COLORS.textSecondary, fontWeight: '600', textTransform: 'uppercase' },
+  selectedProductNameInput: { fontSize: 15, fontWeight: '700', color: COLORS.text, paddingVertical: 2 },
+  selectedProductBrand: { fontSize: 12, color: COLORS.textMuted },
 
   barcodeRow: { flexDirection: 'row', marginBottom: 14 },
   scanBtn: { 
-    backgroundColor: 'rgba(0, 229, 255, 0.12)', 
+    backgroundColor: 'rgba(30, 122, 79, 0.12)', 
     borderWidth: 1, 
-    borderColor: 'rgba(0, 229, 255, 0.4)', 
+    borderColor: 'rgba(30, 122, 79, 0.4)', 
     justifyContent: 'center', 
     alignItems: 'center', 
     borderRadius: 10, 
     paddingHorizontal: 15 
   },
   input: { 
-    backgroundColor: '#111827', 
-    color: '#ffffff', 
+    backgroundColor: COLORS.surface, 
+    color: COLORS.text, 
     padding: 12, 
     marginBottom: 12, 
     borderRadius: 10, 
     fontSize: 14, 
     fontWeight: '500', 
     borderWidth: 1, 
-    borderColor: '#334155' 
+    borderColor: COLORS.borderStrong 
   },
 
-  inputSectionLabel: { fontSize: 13, fontWeight: '700', color: '#e2e8f0', marginBottom: 6 },
+  inputSectionLabel: { fontSize: 13, fontWeight: '700', color: COLORS.text, marginBottom: 6 },
   stepperContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
   stepperBtn: { 
     width: 44, 
     height: 44, 
-    backgroundColor: '#1e293b', 
+    backgroundColor: COLORS.border, 
     borderRadius: 10, 
     alignItems: 'center', 
     justifyContent: 'center' 
   },
   stepperInput: { 
     flex: 1, 
-    backgroundColor: '#111827', 
-    color: '#ffffff', 
+    backgroundColor: COLORS.surface, 
+    color: COLORS.text, 
     height: 44, 
     marginHorizontal: 10, 
     borderRadius: 10, 
@@ -1415,49 +1381,49 @@ const styles = StyleSheet.create({
     fontSize: 18, 
     fontWeight: '700', 
     borderWidth: 1, 
-    borderColor: '#334155' 
+    borderColor: COLORS.borderStrong 
   },
 
   expirationHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  dateFormatHint: { fontSize: 12, color: '#64748b' },
+  dateFormatHint: { fontSize: 12, color: COLORS.textMuted },
   
   dateInputContainer: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    backgroundColor: '#111827', 
+    backgroundColor: COLORS.surface, 
     borderRadius: 10, 
     paddingHorizontal: 12, 
     borderWidth: 1, 
-    borderColor: '#334155', 
+    borderColor: COLORS.borderStrong, 
     marginBottom: 10 
   },
-  dateInput: { flex: 1, color: '#ffffff', paddingVertical: 12, fontSize: 15, fontWeight: '600' },
+  dateInput: { flex: 1, color: COLORS.text, paddingVertical: 12, fontSize: 15, fontWeight: '600' },
 
-  quickDateLabel: { fontSize: 12, color: '#94a3b8', marginBottom: 6 },
+  quickDateLabel: { fontSize: 12, color: COLORS.textSecondary, marginBottom: 6 },
   chipsContainer: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   chipBtn: { 
     flex: 1, 
     paddingVertical: 8, 
-    backgroundColor: '#1e293b', 
+    backgroundColor: COLORS.border, 
     borderRadius: 8, 
     alignItems: 'center', 
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: COLORS.borderStrong
   },
-  chipText: { color: '#e2e8f0', fontSize: 12, fontWeight: '600' },
+  chipText: { color: COLORS.text, fontSize: 12, fontWeight: '600' },
 
   notifNoticeBox: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    backgroundColor: 'rgba(56, 189, 248, 0.1)', 
-    borderColor: 'rgba(56, 189, 248, 0.25)', 
+    backgroundColor: 'rgba(47, 111, 179, 0.1)', 
+    borderColor: 'rgba(47, 111, 179, 0.25)', 
     borderWidth: 1, 
     padding: 10, 
     borderRadius: 10, 
     marginBottom: 16 
   },
-  notifNoticeText: { flex: 1, fontSize: 12, color: '#94a3b8', lineHeight: 16 },
+  notifNoticeText: { flex: 1, fontSize: 12, color: COLORS.textSecondary, lineHeight: 16 },
 
   modalActions: { flexDirection: 'row', marginTop: 4 },
 
@@ -1465,24 +1431,48 @@ const styles = StyleSheet.create({
   cameraModal: { flex: 1, backgroundColor: '#000000' },
   reticleContainer: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center' },
   reticleBox: { width: width * 0.75, height: width * 0.55, position: 'relative', justifyContent: 'center', alignItems: 'center' },
-  reticleCorner: { position: 'absolute', width: 28, height: 28, borderColor: '#00e5ff' },
+  reticleCorner: { position: 'absolute', width: 28, height: 28, borderColor: COLORS.primary },
   topLeft: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 10 },
   topRight: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 10 },
   bottomLeft: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 10 },
   bottomRight: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 10 },
-  reticleLaser: { width: '90%', height: 2, backgroundColor: 'rgba(0, 229, 255, 0.75)' },
+  reticleLaser: { width: '90%', height: 2, backgroundColor: 'rgba(30, 122, 79, 0.75)' },
   reticleHint: { 
-    color: '#ffffff', 
+    color: COLORS.text, 
     fontSize: 14, 
     fontWeight: '700', 
     marginTop: 20, 
-    backgroundColor: 'rgba(0,0,0,0.65)', 
+    backgroundColor: 'rgba(27, 26, 23, 0.45)', 
     paddingHorizontal: 16, 
     paddingVertical: 8, 
     borderRadius: 12, 
     overflow: 'hidden' 
   },
   cameraControls: { position: 'absolute', bottom: 40, left: 0, right: 0, alignItems: 'center' },
-  cancelScanBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#e11d48', paddingVertical: 12, paddingHorizontal: 24, borderRadius: 24 },
-  cancelScanText: { color: '#ffffff', fontWeight: '700', fontSize: 15 }
+  cancelScanBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.dangerDark, paddingVertical: 12, paddingHorizontal: 24, borderRadius: 24 },
+  cancelScanText: { color: COLORS.text, fontWeight: '700', fontSize: 15 },
+
+  // Tarjeta de inventario (rediseño)
+  invCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    ...SHADOWS.card,
+  },
+  invCardExpired: { borderColor: 'rgba(214, 69, 50, 0.35)' },
+  invIcon: { width: 44, height: 44, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
+  invName: { fontSize: 15, fontWeight: '700', color: COLORS.text, lineHeight: 19 },
+  invBrand: { fontSize: 12.5, color: COLORS.textSecondary, marginTop: 1 },
+  invMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  invQty: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: RADIUS.full, backgroundColor: COLORS.bgAlt },
+  invQtyText: { fontSize: 12, fontWeight: '800', color: COLORS.text },
+  invPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: RADIUS.full },
+  invPillText: { fontSize: 12, fontWeight: '700' },
+  invDelete: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.dangerSoft, justifyContent: 'center', alignItems: 'center' },
 });

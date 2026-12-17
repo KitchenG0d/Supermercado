@@ -5,7 +5,7 @@ import { db } from '../config/firebaseConfig';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/theme';
 
-export default function WishlistScreen() {
+export default function WishlistScreen({ navigation }) {
   const [wishlist, setWishlist] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -52,12 +52,12 @@ export default function WishlistScreen() {
 
   const CustomButton = ({ title, onPress, color, icon, textColor }) => (
     <TouchableOpacity 
-      style={[styles.customButton, { backgroundColor: color || '#00e5ff' }]} 
+      style={[styles.customButton, { backgroundColor: color || COLORS.primary }]} 
       onPress={onPress} 
       activeOpacity={0.8}
     >
-      {icon && <Ionicons name={icon} size={18} color={textColor || '#000'} style={{ marginRight: 8 }} />}
-      <Text style={[styles.customButtonText, { color: textColor || '#000' }]}>{title}</Text>
+      {icon && <Ionicons name={icon} size={18} color={textColor || COLORS.onPrimary} style={{ marginRight: 8 }} />}
+      <Text style={[styles.customButtonText, { color: textColor || COLORS.onPrimary }]}>{title}</Text>
     </TouchableOpacity>
   );
 
@@ -71,7 +71,7 @@ export default function WishlistScreen() {
       <View style={styles.formCard}>
         <View style={styles.formHeader}>
           <View style={styles.badgePill}>
-            <Ionicons name="checkbox" size={13} color="#00e5ff" style={{ marginRight: 5 }} />
+            <Ionicons name="checkbox" size={13} color={COLORS.primary} style={{ marginRight: 5 }} />
             <Text style={styles.badgePillText}>POR COMPRAR</Text>
           </View>
           <Text style={styles.countText}>{wishlist.length} {wishlist.length === 1 ? 'pendiente' : 'pendientes'}</Text>
@@ -80,22 +80,22 @@ export default function WishlistScreen() {
         <TextInput 
           style={styles.input} 
           placeholder="Nombre del producto o insumo..." 
-          placeholderTextColor="#64748b"
+          placeholderTextColor={COLORS.textMuted}
           value={newItemName} 
           onChangeText={setNewItemName} 
         />
         <TextInput 
           style={styles.input} 
           placeholder="Nota o cantidad (ej: 2 botellas, marca favorita...)" 
-          placeholderTextColor="#64748b"
+          placeholderTextColor={COLORS.textMuted}
           value={newComment} 
           onChangeText={setNewComment} 
         />
-        <CustomButton title="Añadir a la Lista" onPress={addWishlistItem} icon="add-circle" color="#00e5ff" textColor="#000" />
+        <CustomButton title="Añadir a la Lista" onPress={addWishlistItem} icon="add-circle" color={COLORS.primary} textColor={COLORS.onPrimary} />
       </View>
 
       {loading ? (
-        <View style={styles.center}><Text style={{ color: '#94a3b8' }}>Cargando lista...</Text></View>
+        <View style={styles.center}><Text style={{ color: COLORS.textSecondary }}>Cargando lista...</Text></View>
       ) : (
         <FlatList
           data={wishlist}
@@ -108,7 +108,7 @@ export default function WishlistScreen() {
                 onPress={() => removeItem(item.id)}
                 activeOpacity={0.7}
               >
-                <Ionicons name="ellipse-outline" size={20} color="#00e5ff" />
+                <Ionicons name="ellipse-outline" size={20} color={COLORS.primary} />
               </TouchableOpacity>
               
               <View style={styles.itemInfo}>
@@ -116,15 +116,22 @@ export default function WishlistScreen() {
                 {item.comment ? <Text style={styles.comment}>{item.comment}</Text> : null}
               </View>
               
+              <TouchableOpacity
+                style={styles.compareBtn}
+                onPress={() => navigation.navigate('PriceComparator', { query: item.productName })}
+                accessibilityLabel="Comparar precios"
+              >
+                <Ionicons name="pricetags-outline" size={16} color={COLORS.info} />
+              </TouchableOpacity>
               <TouchableOpacity style={styles.deleteBtn} onPress={() => removeItem(item.id)}>
-                <Ionicons name="trash-outline" size={16} color="#f43f5e" />
+                <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
               </TouchableOpacity>
             </View>
           )}
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <View style={styles.emptyIconBox}>
-                <Ionicons name="checkmark-done-circle-outline" size={48} color="#10b981" />
+                <Ionicons name="checkmark-done-circle-outline" size={48} color={COLORS.success} />
               </View>
               <Text style={styles.emptyTitle}>¡Todo Comprado!</Text>
               <Text style={styles.emptyText}>No tienes productos pendientes en tu lista de compras.</Text>
@@ -137,18 +144,18 @@ export default function WishlistScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#070b15' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#070b15' },
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.bg },
   
   // Form Card
   formCard: { 
-    backgroundColor: '#0f172a', 
+    backgroundColor: COLORS.surface, 
     margin: 16, 
     marginBottom: 12,
     padding: 16, 
     borderRadius: 18, 
     borderWidth: 1, 
-    borderColor: '#1e293b' 
+    borderColor: COLORS.border 
   },
   formHeader: {
     flexDirection: 'row',
@@ -159,34 +166,34 @@ const styles = StyleSheet.create({
   badgePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
+    backgroundColor: 'rgba(30, 122, 79, 0.12)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.3)',
+    borderColor: 'rgba(30, 122, 79, 0.3)',
   },
   badgePillText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#00e5ff',
+    color: COLORS.primary,
     letterSpacing: 0.5,
   },
   countText: {
     fontSize: 12,
-    color: '#94a3b8',
+    color: COLORS.textSecondary,
     fontWeight: '600',
   },
   input: { 
-    backgroundColor: '#070b15', 
-    color: '#ffffff', 
+    backgroundColor: COLORS.bg, 
+    color: COLORS.text, 
     padding: 12, 
     marginBottom: 10, 
     borderRadius: 10, 
     fontSize: 14.5, 
     fontWeight: '500', 
     borderWidth: 1, 
-    borderColor: '#334155' 
+    borderColor: COLORS.borderStrong 
   },
   
   // Custom Button
@@ -196,7 +203,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', 
     paddingVertical: 13, 
     borderRadius: 12,
-    shadowColor: '#00e5ff',
+    shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 6,
@@ -207,32 +214,36 @@ const styles = StyleSheet.create({
   // List
   listContent: { paddingHorizontal: 16, paddingBottom: 24 },
   itemCard: { 
-    backgroundColor: '#0f172a', 
+    backgroundColor: COLORS.surface, 
     padding: 14, 
     borderRadius: 16, 
     marginBottom: 10, 
     flexDirection: 'row', 
     alignItems: 'center', 
     borderWidth: 1, 
-    borderColor: '#1e293b',
-    borderLeftWidth: 4,
-    borderLeftColor: '#00e5ff'
+    borderColor: COLORS.border,
   },
   checkboxBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
+    backgroundColor: 'rgba(30, 122, 79, 0.1)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
   },
   itemInfo: { flex: 1 },
-  itemName: { fontSize: 15, fontWeight: '800', color: '#ffffff' },
-  comment: { color: '#94a3b8', marginTop: 3, fontSize: 12.5 },
+  itemName: { fontSize: 15, fontWeight: '800', color: COLORS.text },
+  comment: { color: COLORS.textSecondary, marginTop: 3, fontSize: 12.5 },
+  compareBtn: {
+    padding: 8,
+    backgroundColor: 'rgba(47, 111, 179, 0.12)',
+    borderRadius: 10,
+    marginLeft: 10
+  },
   deleteBtn: { 
     padding: 8, 
-    backgroundColor: 'rgba(244, 63, 94, 0.12)', 
+    backgroundColor: 'rgba(214, 69, 50, 0.12)', 
     borderRadius: 10, 
     marginLeft: 10 
   },
@@ -242,13 +253,13 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#0f172a',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: COLORS.border,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 14,
   },
-  emptyTitle: { fontSize: 18, fontWeight: '800', color: '#ffffff', marginBottom: 4 },
-  emptyText: { color: '#64748b', fontSize: 14, textAlign: 'center', lineHeight: 20 }
+  emptyTitle: { fontSize: 18, fontWeight: '800', color: COLORS.text, marginBottom: 4 },
+  emptyText: { color: COLORS.textMuted, fontSize: 14, textAlign: 'center', lineHeight: 20 }
 });
